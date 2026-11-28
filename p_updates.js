@@ -43,7 +43,7 @@
           '</details>';
       });
       if(!shown) h+='<p class="muted">해당하는 것이 없어요.</p>';
-      h+='<div class="sec-h">아직 만들지 않은 생각들 '+ideas.length+'개</div><div class="card">'+(ideas.length?ideas.map(function(i){return '<div style="padding:3px 0">'+esc(i[0])+'</div>'}).join(''):'<span class="muted">없음</span>')+'<a href="#/roadmap">자세한 내용 보기</a></div>';
+      h+='<div class="sec-h">「업데이트 예정」에 적어 둔 것 '+ideas.length+'개</div><div class="card">'+(ideas.length?ideas.map(function(i){return '<div style="padding:3px 0">'+esc(i[0])+'</div>'}).join(''):'<span class="muted">없음</span>')+'<a href="#/roadmap">자세한 내용 보기</a></div>';
       root.innerHTML=h;
       root.querySelectorAll('.up-fl button').forEach(function(b){b.onclick=function(){filter=b.dataset.f;draw()}});
       root.querySelectorAll('details[data-k]').forEach(function(x){x.ontoggle=function(){open[x.dataset.k]=x.open}});
