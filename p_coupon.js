@@ -11,7 +11,7 @@
     function draw(list,stamp){
       var wait=list.filter(function(r){return !r.sent_at}).length;
       var noinfo=list.filter(function(r){return !r.sent_at&&!r.submitted_at}).length;
-      var h='<div class="card"><b>달성 '+list.length+'명</b> · 보낼 사람 '+wait+'명'+(noinfo?' · 아직 정보 안 낸 사람 '+noinfo+'명':'')+
+      var h='<div class="card"><div class="muted sm">14일 개근은 시험 기간 기능이에요. 11/18에 출석이 7일 주기로 돌아가 새 달성자는 늘지 않아요.</div><b>달성 '+list.length+'명</b> · 보낼 사람 '+wait+'명'+(noinfo?' · 아직 정보 안 낸 사람 '+noinfo+'명':'')+
         '<div class="muted sm">'+esc(stamp)+' 기준 · 발송 완료를 누르면 전화번호는 서버에서 지워져요</div></div>';
       if(!list.length){h+='<div class="card muted">아직 14일을 채운 사람이 없어요.</div>'}
       else{
