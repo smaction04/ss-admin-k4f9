@@ -29,7 +29,7 @@
       'details.card>summary{cursor:pointer;font-weight:700}details.card[open]>summary{margin-bottom:8px}'+
       '#tpaste{width:100%;min-height:90px;box-sizing:border-box;font-size:12px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}'+
       '</style>'+
-      '<h1 class="pt">테스터 관리</h1><p class="sub">신청한 사람이 지금 어디까지 왔는지 한눈에 · 목표 '+GOAL+'명 이상</p>'+
+      '<h1 class="pt">테스터 관리</h1><p class="sub">14일 테스트는 11/18 통과로 끝남 · 아래는 그때 신청한 사람 기록 · 당시 목표 '+GOAL+'명 이상</p>'+
       '<div id="tsum"></div>'+
       '<div class="muted sm" style="margin:6px 2px">구글 플레이 콘솔은 사람이 테스터 참여 링크를 눌렀는지 알려주지 않아요. 그래서 \'앱 가입\'과 \'기록\'을 보고 참여했는지 추정해요.</div>'+
       '<details class="card"><summary>상태는 이렇게 정해져요</summary><div class="muted sm" style="line-height:1.7">'+
