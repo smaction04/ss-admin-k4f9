@@ -259,6 +259,9 @@
       <div class="section-label">계정에서 나간 기록 (최근 200건)</div>
       <p class="note">'나간 상태'인 계정은 보고가 없는 게 정상이라 시간 세기를 볼 필요가 없어요. 38번(1.0.37)부터의 앱에서 직접 나간 것만 남아요. 인터넷이 끊긴 채 나가면 빠질 수 있고, 폰을 지우거나 접속이 저절로 풀린 것은 안 남아요.</p>
       <div id="signoutBox"></div>
+      <div class="section-label">다른 기기에서 들어와 나가진 기록 (최근 200건)</div>
+      <p class="note">한 계정은 앱 한 곳에서만 쓸 수 있어, 나중에 들어오면 먼저 들어와 있던 곳이 끊겨요. 그 계정은 새로 들어온 곳에서 쓰는 중이라 시간 세기 확인 대상 그대로예요. 이 기능이 든 앱에서 들어와야 남고, 앱을 지웠다 다시 깔아 들어와도 예전 접속이 끊기며 한 줄이 남아요.</p>
+      <div id="kickBox"></div>
     </div>
 
     <div id="countPane" hidden>
@@ -616,8 +619,19 @@ async function loadSignouts(){
     : '<div class="note" style="font-size:0.9rem">아직 남은 기록이 없어요</div>';
 }
 
+async function loadKicks(){
+  const box = $('kickBox');
+  const { data, error } = await sb.rpc('admin_device_kicks');
+  await loadLabels();
+  if (error) { box.innerHTML = `<div class="note">불러오기 실패: ${esc(error.message)}</div>`; return; }
+  box.innerHTML = data.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th class="left">끊긴 때</th><th class="left">계정</th><th class="left">끊긴 쪽이 들어왔던 때</th></tr>` +
+    data.map(r => `<tr><td class="left mono">${esc(kstFull(r.kicked_at))}</td><td class="left">${who(r)}</td><td class="left mono">${esc(kstFull(r.old_signed_in_at))}</td></tr>`).join('') + '</table></div>'
+    : '<div class="note" style="font-size:0.9rem">아직 남은 기록이 없어요</div>';
+}
+
 async function loadSwitches(){
   loadSignouts();
+  loadKicks();
   const box = $('switchBox');
   const { data, error } = await sb.rpc('admin_account_switches');
   await loadLabels();
