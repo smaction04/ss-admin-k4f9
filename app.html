@@ -171,6 +171,14 @@
     .comp-row{ padding:0.8rem 0.85rem; }
   }
   [hidden]{ display:none !important; }
+  /* 누르면 세부내용이 열리는 칸 */
+  [data-md]{ cursor:pointer; text-align:left; }
+  [data-md]:hover, [data-md][aria-expanded="true"]{ border-color:var(--accent); }
+  [data-md]:focus-visible, [data-td]:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .more{ font-size:0.72rem; color:var(--accent); font-weight:700; }
+  .detail{ margin-bottom:1.75rem; }
+  .detail .tbl td.wrapcell{ white-space:pre-line; text-align:left; min-width:16rem; }
+  @media (max-width: 640px){ .detail .tbl td div{ white-space:normal; overflow-wrap:anywhere; width:12.5rem; margin:auto; } }
   .skeleton{ color:var(--ink-faint); font-size:0.85rem; padding:2rem 0; text-align:center; }
   /* 관리센터 안에 끼워 넣어 보일 때(?embed=1)는 위쪽 제목 줄을 숨긴다 */
   html.embed .topbar{display:none}
@@ -278,6 +286,7 @@
 
     <div id="statsPane">
     <div class="compliance" id="complianceRow"></div>
+    <div class="detail" id="compDetail" hidden aria-live="polite"></div>
 
     <div class="section-label">오늘</div>
     <div class="tiles" id="todayTiles"></div>
@@ -285,6 +294,7 @@
 
     <div class="section-label">누적</div>
     <div class="tiles" id="totalTiles"></div>
+    <div class="detail" id="totalDetail" hidden aria-live="polite"></div>
 
     <details class="note" style="margin-top:1rem">
       <summary>비밀번호 정하기·바꾸기</summary>
@@ -377,11 +387,15 @@ function tile(label, value, unit){
     <div class="tile-value mono">${value}${unit ? `<span class="tile-unit">${unit}</span>` : ''}</div></div>`;
 }
 
-function complianceRow(label, valueWon, alert){
-  return `<div class="comp-row ${alert ? 'alert' : ''}">
+const MORE = '<div class="more">눌러서 세부내용 보기</div>';
+const md = (kind) => `data-md="${kind}" role="button" tabindex="0" aria-expanded="false"`;
+const keyClick = (el) => (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
+function complianceRow(kind, label, valueWon, alert){
+  return `<div class="comp-row ${alert ? 'alert' : ''}" ${md(kind)}>
     <div>
       <div class="comp-label">${label}</div>
       <div class="comp-value mono">${won(valueWon)}<span class="tile-unit">cash</span></div>
+      ${MORE}
     </div>
     <span class="pill ${alert ? 'bad' : 'good'}">${alert ? '⚠ 기준 초과' : '정상'}</span>
   </div>`;
@@ -408,11 +422,12 @@ async function loadStats(silent){
     if (g) {
       const label = `기프티쇼 비즈머니 잔액 (${won(g.warn_krw)}cash 미만이면 충전)`;
       const when = new Date(g.checked_at).toLocaleString('ko-KR');
-      bizRow = `<div class="comp-row ${g.alert ? 'alert' : ''}">
+      bizRow = `<div class="comp-row ${g.alert ? 'alert' : ''}" ${md('biz')}>
         <div>
           <div class="comp-label">${label}</div>
           <div class="comp-value mono">${g.balance_krw == null ? '확인 실패' : won(g.balance_krw)}<span class="tile-unit">${g.balance_krw == null ? '' : 'cash'}</span></div>
-          <div class="comp-label">마지막 확인 ${when}${g.ok ? '' : ' · 최근 확인 실패(' + (g.note || '') + ')'}</div>
+          <div class="comp-label">마지막 확인 ${when}${g.ok ? '' : ' · 최근 확인 실패(' + esc(g.note || '') + ')'}</div>
+          ${MORE}
         </div>
         <span class="pill ${g.alert ? 'bad' : 'good'}">${g.alert ? '⚠ 충전 필요' : '정상'}</span>
       </div>`;
@@ -424,11 +439,12 @@ async function loadStats(silent){
     const k = Array.isArray(kd) ? kd[0] : kd;
     if (k) {
       const ok = k.last_ok_at ? new Date(k.last_ok_at).toLocaleString('ko-KR') : '기록 없음';
-      bizRow += `<div class="comp-row ${k.alert ? 'alert' : ''}">
+      bizRow += `<div class="comp-row ${k.alert ? 'alert' : ''}" ${md('kakao')}>
         <div>
           <div class="comp-label">카카오톡 알림 연결 (만료 5일 전부터 경고)</div>
           <div class="comp-value mono">${k.days_left}<span class="tile-unit">일 남음</span></div>
-          <div class="comp-label">마지막 갱신 성공 ${ok}${k.last_error ? ' · 최근 오류: ' + k.last_error : ''}</div>
+          <div class="comp-label">마지막 갱신 성공 ${ok}${k.last_error ? ' · 최근 오류: ' + esc(k.last_error) : ''}</div>
+          ${MORE}
         </div>
         <span class="pill ${k.alert ? 'bad' : 'good'}">${k.alert ? '⚠ 연결 점검' : '정상'}</span>
       </div>`;
@@ -436,24 +452,31 @@ async function loadStats(silent){
   } catch (e) { /* 연결 칸만 건너뜀 */ }
 
   $('complianceRow').innerHTML =
-    complianceRow('현재 발행잔액 (기준 30억 cash)', s.outstanding_balance_krw, s.alert_outstanding) +
-    complianceRow('최근 1년 발행액 (기준 500억 cash)', s.annual_issued_krw, s.alert_annual) + bizRow;
+    complianceRow('balance', '현재 발행잔액 (기준 30억 cash)', s.outstanding_balance_krw, s.alert_outstanding) +
+    complianceRow('year', '최근 1년 발행액 (기준 500억 cash)', s.annual_issued_krw, s.alert_annual) + bizRow;
 
   $('todayTiles').innerHTML =
-    tile('오늘 활성 유저 (DAU)', won(s.dau_today), '명 · 눌러서 보기').replace('class="tile"', 'class="tile" data-td="all" style="cursor:pointer"') +
-    tile('오늘 지급액', won(s.today_payout_krw), 'cash · 눌러서 보기').replace('class="tile"', 'class="tile" data-td="paid" style="cursor:pointer"');
-  document.querySelectorAll('#todayTiles [data-td]').forEach((el) => { el.onclick = () => showToday(el.dataset.td); });
+    tile('오늘 활성 유저 (DAU)', won(s.dau_today), '명 · 눌러서 보기').replace('class="tile"', 'class="tile" data-td="all" role="button" tabindex="0" style="cursor:pointer"') +
+    tile('오늘 지급액', won(s.today_payout_krw), 'cash · 눌러서 보기').replace('class="tile"', 'class="tile" data-td="paid" role="button" tabindex="0" style="cursor:pointer"');
+  document.querySelectorAll('#todayTiles [data-td]').forEach((el) => { el.onclick = () => showToday(el.dataset.td); el.onkeydown = keyClick(el); });
 
+  const open = (kind, html) => html.replace('class="tile"', `class="tile" ${md(kind)}`);
   $('totalTiles').innerHTML =
-    tile('총 가입자', won(s.total_users), '명') +
-    tile('누적 지급액', won(s.total_payout_krw), 'cash') +
-    tile('현재 총 발행잔액', won(s.outstanding_balance_krw), 'cash');
+    open('users', tile('총 가입자', won(s.total_users), '명 · 눌러서 보기')) +
+    open('paid', tile('누적 지급액', won(s.total_payout_krw), 'cash · 눌러서 보기')) +
+    open('balance', tile('현재 총 발행잔액', won(s.outstanding_balance_krw), 'cash · 눌러서 보기'));
+  document.querySelectorAll('#statsPane [data-md]').forEach((el) => {
+    const box = $(el.closest('#complianceRow') ? 'compDetail' : 'totalDetail');
+    el.setAttribute('aria-expanded', String(!box.hidden && box.dataset.kind === el.dataset.md));
+    el.onclick = () => showMetric(el, box);
+    el.onkeydown = keyClick(el);
+  });
 
   $('updatedAt').textContent = '마지막 갱신: ' + new Date().toLocaleString('ko-KR');
   $('dashView').hidden = false;
 }
 
-const TYPE_KO = { gauge_reward: '게이지 적립', roulette_win: '룰렛 당첨', booster_purchase: '부스터 구매', cashout: '환급', adjustment: '운영자 조정', attendance: '출석 보상', offerwall_reward: '미션 적립', referral_reward_friend: '초대받은 보상', referral_reward_inviter: '초대한 보상', auction_entry: '추첨 참여', auction_refund: '추첨 환불' };
+const TYPE_KO = { gauge_reward: '게이지 적립', roulette_win: '룰렛 당첨', booster_purchase: '부스터 구매', cashout: '환급', adjustment: '운영자 조정', attendance: '출석 보상', offerwall_reward: '미션 적립', referral: '친구 초대', gifticon_exchange: '기프티콘 교환', gifticon_refund: '기프티콘 환불', referral_reward_friend: '초대받은 보상', referral_reward_inviter: '초대한 보상', auction_entry: '추첨 참여', auction_refund: '추첨 환불' };
 const cnt = (r, t) => r.items.filter((i) => i.type === t).length;
 // 계정 표시: 별명·실명·아이디·이메일을 한꺼번에 (서버 함수 admin_user_labels, db/0095). 못 불러오면 이메일만.
 let LABELS = {}, labelsAt = 0;
@@ -474,6 +497,56 @@ function who(r){
   const L = labelOf(r), email = r.email || (L && L.email) || r.user_id || '-';
   if (!L) return esc(email);
   return `<div><b>별명 ${esc(L.nickname || '—')}</b> · 실명 ${esc(L.real_name || '—')}</div><div class="muted mono" style="font-size:12px">아이디 ${esc(L.account_id || '—')} · ${esc(email)}</div>`;
+}
+
+// 지표 칸을 누르면 그 숫자의 세부내용, 다시 누르면 접는다. 지급·기프티콘·알림은 db/0106, 가입자·남은 캐시는 admin_users.
+const table = (title, heads, rows) => `<div class="section-label">${title}</div><div class="tbl-wrap"><table class="tbl"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
+  (rows.length ? rows.map((r) => `<tr>${r.join('')}</tr>`).join('') : `<tr><td colspan="${heads.length}">기록이 없어요</td></tr>`) + '</tbody></table></div>';
+const td = (v, cls) => `<td${cls ? ` class="${cls}"` : ''}>${v}</td>`;
+const GIFT_KO = { requested: '처리 중', sent: '보냄', failed: '실패' };
+async function metricHtml(kind){
+  if (kind === 'users' || kind === 'balance') {
+    const { data, error } = await sb.rpc('admin_users');
+    if (error) throw error;
+    await loadLabels();
+    if (kind === 'users') {
+      const list = data.filter((r) => !r.is_admin).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      const n = (st) => list.filter((r) => r.status === st).length;
+      return table(`가입자 ${won(list.length)}명 (이 중 정지 ${n('suspended')}명 · 탈퇴 ${n('withdrawn')}명) · 최근 가입 순`, ['계정', '상태', '가입', '마지막 로그인', '남은 cash'],
+        list.map((r) => [td(who(r)), td(statusPill(r)), td(esc(kstFull(r.created_at)), 'mono'), td(esc(kstFull(r.last_sign_in_at)), 'mono'), td(won(r.balance_krw), 'mono')]));
+    }
+    const list = data.filter((r) => Number(r.balance_krw) !== 0).sort((a, b) => b.balance_krw - a.balance_krw);
+    const sum = list.reduce((a, r) => a + Number(r.balance_krw), 0);
+    return table(`캐시가 남은 계정 ${won(list.length)}개 · 합계 ${won(sum)} cash · 많은 순`, ['남은 cash', '계정', '상태', '누적 적립(환불 제외)', '마지막 활동'],
+      list.map((r) => [td(won(r.balance_krw), 'mono'), td(who(r)), td(statusPill(r)), td(won(r.total_earned_krw), 'mono'), td(esc(kstFull(r.last_activity)), 'mono')]));
+  }
+  const { data: d, error } = await sb.rpc('admin_metric_detail', { p_kind: kind });
+  if (error) throw error;
+  await loadLabels();
+  if (kind === 'biz') return table('기프티콘 신청 (최근 50건)', ['시각', '계정', '상품', '상품값(원)', '쓴 cash', '결과', '실패 까닭'],
+    d.orders.map((o) => [td(esc(kstFull(o.at)), 'mono'), td(who(o)), td(esc(o.goods_name)), td(o.price_krw == null ? '-' : won(o.price_krw), 'mono'), td(o.cash_krw == null ? '-' : won(o.cash_krw), 'mono'), td(esc(GIFT_KO[o.status] || o.status)), td(esc(o.error || '-'), 'wrapcell')]));
+  if (kind === 'kakao') return `<p class="note">연결 만료 ${esc(kstFull(d.link?.refresh_expires_at))} · 마지막 갱신 성공 ${esc(kstFull(d.link?.last_ok_at))} · 이어진 실패 ${d.link?.fail_count ?? 0}번 · 최근 오류 ${esc(d.link?.last_error || '없음')}</p>` +
+    table('보낸 알림 (최근 30건)', ['보낸 때', '전달', '내용'], d.sent.map((a) => [td(esc(kstFull(a.at)), 'mono'), td(a.delivered == null ? '확인 전' : a.delivered ? '됨' : '안 됨'), td(esc(a.body), 'wrapcell')]));
+  const total = d.by_type.reduce((a, r) => a + r.amount, 0);
+  const refund = d.by_type.filter((r) => /refund$/.test(r.type)).reduce((a, r) => a + r.amount, 0);
+  const sumRows = (list, name) => list.map((r) => [td(esc(name(r))), td(won(r.n), 'mono'), td(won(r.amount), 'mono')]);
+  return `<p class="note">합계 ${won(total)} cash · 이 중 돌려준 캐시(환불) ${won(refund)} · 환불을 빼면 ${won(total - refund)}</p>` +
+    table('종류별', ['종류', '건수', 'cash'], sumRows(d.by_type, (r) => TYPE_KO[r.type] || r.type)) +
+    table('달별', ['달', '건수', 'cash'], sumRows(d.by_month, (r) => r.month)) +
+    table('최근 지급 100건', ['cash', '계정', '종류', '시각'], d.recent.map((r) => [td(won(r.amount), 'mono'), td(who(r)), td(esc(TYPE_KO[r.type] || r.type)), td(esc(kstFull(r.at)), 'mono')]));
+}
+async function showMetric(el, box){
+  const kind = el.dataset.md, same = !box.hidden && box.dataset.kind === kind;
+  document.querySelectorAll('#statsPane [data-md]').forEach((x) => { if (x.parentElement === el.parentElement) x.setAttribute('aria-expanded', 'false'); });
+  box.hidden = same;
+  if (same) return;
+  el.setAttribute('aria-expanded', 'true');
+  box.dataset.kind = kind;
+  box.innerHTML = '<p class="note">불러오는 중…</p>';
+  let html;
+  try { html = await metricHtml(kind); }
+  catch (e) { html = `<p class="note">불러오지 못했어요: ${esc(e.message)}</p>`; }
+  if (box.dataset.kind === kind) box.innerHTML = html;
 }
 
 async function showToday(mode){
