@@ -149,6 +149,9 @@
   .pager{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0.6rem; margin:0.7rem 0 2rem; font-size:0.8rem; color:var(--ink-soft); }
   .pager select{ font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:0.4rem 0.5rem; }
   .pager .btn:disabled{ opacity:0.45; cursor:default; }
+  .pager .nums{ display:flex; flex-wrap:wrap; justify-content:center; gap:0.3rem; }
+  .pager .nums .btn{ min-width:2.4rem; padding-left:0.4rem; padding-right:0.4rem; justify-content:center; text-align:center; }
+  .pager .nums .btn[aria-current="page"]{ background:var(--accent); color:var(--accent-ink); border-color:transparent; }
   /* 의심 유저 카드 */
   .scard{ border-bottom:1px solid var(--line); padding:0.95rem 0; }
   .scard-head{ display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; }
@@ -877,20 +880,23 @@ function pageList(box){
   const bar = document.createElement('div');
   bar.className = 'pager';
   bar.innerHTML = `<select aria-label="한 번에 보이는 줄 수">${[10, 20, 30, 50].map((n) => `<option value="${n}">${n}개씩 보기</option>`).join('')}</select>` +
-    '<button type="button" class="btn">이전</button><span aria-live="polite"></span><button type="button" class="btn">다음</button>';
-  const sel = bar.querySelector('select'), [prev, next] = bar.querySelectorAll('button'), info = bar.querySelector('span');
+    '<button type="button" class="btn">이전</button><div class="nums"></div><button type="button" class="btn">다음</button><span aria-live="polite"></span>';
+  const sel = bar.querySelector('select'), [prev, next] = bar.querySelectorAll('button'), info = bar.querySelector('span'), nums = bar.querySelector('.nums');
   const draw = () => {
     const pages = Math.ceil(items.length / st.size);
     st.page = Math.max(0, Math.min(st.page, pages - 1));
     items.forEach((el, i) => { el.hidden = Math.floor(i / st.size) !== st.page; });
     sel.value = st.size;
-    info.textContent = `${st.page + 1} / ${pages}쪽 · 전체 ${won(items.length)}개`;
+    if (nums.children.length !== pages) nums.innerHTML = Array.from({ length: pages }, (_, i) => `<button type="button" class="btn">${i + 1}</button>`).join('');
+    [...nums.children].forEach((b, i) => { if (i === st.page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    info.textContent = `전체 ${won(items.length)}개`;
     prev.disabled = st.page === 0;
     next.disabled = st.page === pages - 1;
   };
   sel.onchange = () => { st.size = Number(sel.value); st.page = 0; draw(); sel.blur(); };  // blur: 고른 뒤에도 1분 새로고침이 돌게
   prev.onclick = () => { st.page--; draw(); };
   next.onclick = () => { st.page++; draw(); };
+  nums.onclick = (e) => { const i = [...nums.children].indexOf(e.target); if (i >= 0) { st.page = i; draw(); } };
   box.after(bar);
   draw();
 }
