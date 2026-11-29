@@ -31,7 +31,7 @@
       var h='<div class="card"><b>할 일 '+todo+'건</b> · 허락 대기 '+cnt('pending')+' · 배송 전 '+cnt('drawn')+' · 문제 신고 '+cnt('disputed')+' · 정산 전 '+cnt('confirmed')+
         '<div class="muted sm">'+esc(stamp)+' 기준 · 모집 중 '+cnt('open')+'건 · 정산은 기록만 남겨요(실제 송금은 직접)</div>'+
         '<div style="margin-top:8px"><button class="btn" id="auto">배송 7일 지난 건 자동 수취확인 실행</button></div></div>';
-      if(!list.length){h+='<div class="card muted">아직 올라온 경매 상품이 없어요. 업체 전용 페이지가 열리면 여기에 쌓여요.</div>'}
+      if(!list.length){h+='<div class="card muted">아직 올라온 추첨경품 상품이 없어요. 업체 전용 페이지가 열리면 여기에 쌓여요.</div>'}
       else{
         h+='<div class="card"><table class="pt"><tr><th>상품 / 업체</th><th>판매가</th><th>모인 캐시</th><th>상태</th><th>일정</th><th></th></tr>';
         list.forEach(function(r){
@@ -95,7 +95,7 @@
         if(r.error)throw new Error(r.error.message);
         draw(r.data||[],new Date().toLocaleTimeString('ko-KR',{hour12:false}));
       }catch(e){
-        box.innerHTML='<div class="card"><b>경매 목록을 못 불러왔어요</b><p class="muted">'+esc(e.message)+'</p><button class="btn" id="retry">다시 시도</button></div>';
+        box.innerHTML='<div class="card"><b>추첨경품 목록을 못 불러왔어요</b><p class="muted">'+esc(e.message)+'</p><button class="btn" id="retry">다시 시도</button></div>';
         var rt=box.querySelector('#retry');if(rt)rt.onclick=function(){load(true)};
       }finally{busy=false}
     }

@@ -97,8 +97,8 @@ const V = Date.now();
 /* 메뉴 8개 = 관리자가 묻는 질문 순서. [주소, 이름, 아이콘, 묶음 머리글]
    여러 문서를 한 메뉴에 묶은 곳은 TABS 로 탭을 단다. 옛 주소(#/checklist 등)도 그 탭으로 그대로 열린다. */
 const MENU = [
-  ['home','한눈에 보기','🏠','오늘'],['ops','관제실','📊'],
-  ['people','사람','👥','운영'],['money','돈·경매','💹'],['content','앱 내용','📢'],
+  ['ops','관제실','📊','오늘'],
+  ['people','사람','👥','운영'],['money','돈·추첨경품','💹'],['content','앱 내용','📢'],
   ['launch','출시 준비','🚀','할 일'],
   ['records','진행 기록','📋','기록'],
   ['library','참고 문서','📚','자료']
@@ -107,7 +107,7 @@ const MENU = [
    옛 주소(#/coupon 등)는 그 탭으로 그대로 열린다. */
 const TABS = {
   people:[['users','사용자'],['suspects','의심 유저'],['count','카운팅 점검'],['switch','계정 바뀜'],['tester','테스터 신청'],['feedback','받은 의견'],['coupon','쿠폰 대상자']],
-  money:[['pnl','손익'],['auction','경매'],['vendor','업체 가입 허락'],['vendors','업체 연락·돈']],
+  money:[['pnl','손익'],['auction','추첨경품'],['vendor','업체 가입 허락'],['vendors','업체 연락·돈']],
   content:[['updates','업데이트 현황'],['notice','공지사항'],['celebrate','축하창'],['roadmap','업데이트 예정']],
   launch:[['preflight','출시 점검표'],['checklist','앱 품질 점검판']],
   records:[['status','현재 상태 한 장'],['todo','보류·할 일 장부']],
@@ -119,31 +119,30 @@ const WHEN = {
   pnl:'월말·결산 때, 또는 돈 얘기가 나올 때 — 얼마 벌고 얼마 나갔는지(30초마다 자동 갱신)',
   notice:'앱 첫 화면 전광판과 설정의 공지 게시판에 보일 공지를 쓰고 고치고 지울 때',
   celebrate:'잭팟·7일 출석 보상을 받았을 때 앱에 뜨는 축하창의 글·색·크기·버튼을 고칠 때',
-  coupon:'테스트 14일 개근자 확인할 때 — 성함·전화번호 보고 스벅쿠폰 보낸 뒤 "발송 완료"를 눌러요',
-  auction:'업체가 올린 경매 상품을 허락·거절하고, 당첨 뒤 배송 표시·문제 신고·정산 기록까지 챙길 때',
-  vendor:'경매 업체가 가입 신청을 하면 사업자등록증을 보고 허락·거절할 때',
+  coupon:'끝난 테스트(11/18 종료)의 14일 개근자를 확인할 때 — 성함·전화번호 보고 스벅쿠폰 보낸 뒤 "발송 완료"를 눌러요',
+  auction:'업체가 올린 추첨경품 상품을 허락·거절하고, 당첨 뒤 배송 표시·문제 신고·정산 기록까지 챙길 때',
+  vendor:'추첨경품 업체가 가입 신청을 하면 사업자등록증을 보고 허락·거절할 때',
   roadmap:'앱에 새로 넣을 기능을 정할 때 — 후보와 정해진 내용을 적어 두는 곳',
   updates:'업데이트를 눈으로 확인할 때 — 대기·검토 중·게시된 것을 버전마다 한 줄씩 보고 "봤어요" 표시',
-  tester:'테스터 신청자가 어디까지 왔는지 볼 때 — 신청 → 명단 등록 → 앱 가입 → 14일 달성 현황과 바로가기',
-  feedback:'테스터가 앱 토끼 버튼으로 보낸 글을 읽을 때 — 최신순(30초마다 자동 갱신)',
+  tester:'테스터(테스트는 11/18 종료) 신청자가 어디까지 왔는지 볼 때 — 신청 → 명단 등록 → 앱 가입 → 14일 달성 현황과 바로가기',
+  feedback:'사용자가 앱 토끼 버튼으로 보낸 글을 읽을 때 — 최신순(30초마다 자동 갱신)',
   users:'앱에 가입한 사람들을 한 줄씩 봐요',
   count:'앱이 시간을 제대로 못 쌓는 사람을 찾아 고칠 때 — 시작 안 됨·값 0·중간에 멈춘 사람',
   switch:'같은 폰에서 다른 계정으로 들어온 기록 — 기존 계정과 지금 계정을 함께 볼 때(보고가 끊긴 사람을 확인할 때)',
   suspects:'가능한 시간보다 부풀려 보고한 사람 등 수상한 사용자를 모아 봐요',
-  home:'열자마자 보는 곳 — 테스터·의견·쿠폰·숫자를 한 번에 보고, 내가 할 일과 출시를 막는 것을 확인해요',
   launch:'출시 버튼 누르기 전에 — 빠진 게 없는지 하나씩 확인하는 곳',
   guide_collab:'디자이너와 일할 때 — 무슨 그림이 어디에 필요한지, 피그마·계약 항목, 넘길 자료를 한곳에서 볼 때',
   guide_alerts:'알림이 무엇이 바뀌었고 무엇이 남았는지 볼 때',
   guide_count:'시간을 언제 보내고 알림이 어떤 기준으로 오는지 볼 때',
   vendors:'업체에 연락하거나 돈이 오갈 때 — 광고·기프티콘 업체별 상태',
-  records:'지난 일을 찾아볼 때 — 원본 기록 그대로(길어요). 할 일만 보려면 오늘 할 일로',
+  records:'지난 일을 찾아볼 때 — 원본 기록 그대로(길어요). 할 일만 보려면 보류·할 일 장부로',
   library:'설명·기획을 다시 읽을 때 — 원본 문서·시안 그대로',
   people:'사람 관련 일 — 가입자·수상한 보고·테스터·받은 의견·쿠폰 보낼 사람',
-  money:'돈이 오갈 때 — 손익, 경매 상품·당첨 처리, 업체 허락·연락',
+  money:'돈이 오갈 때 — 손익, 추첨경품 상품·당첨 처리, 업체 허락·연락',
   content:'앱에 보이는 글을 쓰고 고칠 때 — 업데이트 현황·공지·축하창·업데이트 예정',
   links:'바깥 사이트(플레이 콘솔·애드몹·서버 등)로 바로 갈 때'
 };
-const FILES = {pnl:'p_pnl.js',coupon:'p_coupon.js',auction:'p_auction.js',vendor:'p_vendor.js',notice:'p_notice.js',celebrate:'p_celebrate.js',feedback:'p_feedback.js',tester:'p_tester.js',roadmap:'p_roadmap.js',updates:'p_updates.js',home:'p_home.js',checklist:'p_checklist.js',status:'p_docs.js',preflight:'p_docs.js',vendors:'p_vendors.js',todo:'p_docs.js',guide_intro:'p_docs.js',guide_plan:'p_docs.js',guide_screen:'p_docs.js',guide_gifti:'p_docs.js',guide_design:'p_docs.js',guide_collab:'p_docs.js',guide_alerts:'p_docs.js',guide_count:'p_docs.js',design:'p_html.js',links:'p_links.js'};
+const FILES = {pnl:'p_pnl.js',coupon:'p_coupon.js',auction:'p_auction.js',vendor:'p_vendor.js',notice:'p_notice.js',celebrate:'p_celebrate.js',feedback:'p_feedback.js',tester:'p_tester.js',roadmap:'p_roadmap.js',updates:'p_updates.js',checklist:'p_checklist.js',status:'p_docs.js',preflight:'p_docs.js',vendors:'p_vendors.js',todo:'p_docs.js',guide_intro:'p_docs.js',guide_plan:'p_docs.js',guide_screen:'p_docs.js',guide_gifti:'p_docs.js',guide_design:'p_docs.js',guide_collab:'p_docs.js',guide_alerts:'p_docs.js',guide_count:'p_docs.js',design:'p_html.js',links:'p_links.js'};
 window.PAGES = {};
 const view = document.getElementById('view');
 const docCache = {};
@@ -200,10 +199,10 @@ function resolve(cur){
   if(TABS[cur]) return {menu:cur,page:TABS[cur][0][0]};
   for(const k in TABS) if(TABS[k].some(t=>t[0]===cur)) return {menu:k,page:cur};
   if(MENU.some(m=>m[0]===cur)) return {menu:cur,page:cur};
-  return {menu:'home',page:'home'};
+  return {menu:'ops',page:'ops'};
 }
 async function route(){
-  const cur=(location.hash.replace(/^#\/?/,'')||'home').split('?')[0];
+  const cur=(location.hash.replace(/^#\/?/,'')||'ops').split('?')[0];
   const {menu,page}=resolve(cur);
   drawNav(menu);
   const my=++token;
@@ -233,7 +232,7 @@ async function route(){
 const OWN={auction:1,coupon:1,feedback:1,pnl:1,tester:1},EDIT={notice:1,celebrate:1};
 let stamps='',lastHome=0,busy=false;
 async function quiet(){
-  const cur=(location.hash.replace(/^#\/?/,'')||'home').split('?')[0];
+  const cur=(location.hash.replace(/^#\/?/,'')||'ops').split('?')[0];
   const {page}=resolve(cur);
   const old=view.querySelector('.wrap > div:last-child');
   if(!old||OWN[page]||EDIT[page]||!window.PAGES[page]) return;
@@ -251,9 +250,9 @@ async function tick(){
     const now=list.map(d=>d.key+'@'+d.updated_at).sort().join('|');
     const changed=stamps&&now!==stamps;stamps=now;
     if(changed) for(const k in docCache) delete docCache[k];
-    const cur=(location.hash.replace(/^#\/?/,'')||'home').split('?')[0];
+    const cur=(location.hash.replace(/^#\/?/,'')||'ops').split('?')[0];
     const page=resolve(cur).page;
-    const timed=(page==='home'||page==='vendor')&&Date.now()-lastHome>=60000;
+    const timed=page==='vendor'&&Date.now()-lastHome>=60000;
     if(changed||timed){lastHome=Date.now();await quiet();}
   }catch(e){}finally{busy=false}
 }

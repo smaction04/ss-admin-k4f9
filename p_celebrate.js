@@ -7,8 +7,9 @@
     var box=root.querySelector('#cb');
     function f(c,k){return esc(String(c[k]==null?'':c[k]))}
     function row(label,html){return '<label style="display:block;margin-top:8px"><span class="muted sm" style="display:block">'+label+'</span>'+html+'</label>'}
+    function amt(c){return c.event_key==='roulette_jackpot'?'65':'30'}  // 미리보기 예: 룰렛 1등 65, 7일차 출석 30
     function preview(c){
-      var t=(c.title||'').replace(/\{amount\}/g,'30000').replace(/\{day\}/g,'7'),b=(c.body||'').replace(/\{amount\}/g,'30000').replace(/\{day\}/g,'7');
+      var a=amt(c),t=(c.title||'').replace(/\{amount\}/g,a).replace(/\{day\}/g,'7'),b=(c.body||'').replace(/\{amount\}/g,a).replace(/\{day\}/g,'7');
       return '<div style="background:'+esc(c.bg_color)+';border-radius:20px;padding:24px 20px 12px;text-align:center;max-width:300px">'+
         '<div style="font-size:60px;line-height:1.1">🐰🎉</div><div class="muted sm" style="font-size:11px">(앱에선 토슬이 축하 그림이 맨 위에 나와요)</div>'+
         (c.emoji?'<div style="font-size:28px">'+esc(c.emoji)+'</div>':'')+
@@ -35,7 +36,7 @@
         row('확인 버튼 글자 (12자까지)','<input data-k="button_text" maxlength="12" '+inp+' value="'+f(c,'button_text')+'">')+
         row('캐시함 버튼','<input type="checkbox" data-k="show_cash_button"'+(c.show_cash_button?' checked':'')+'> "캐시함 보기" 버튼 보이기')+
         '<div style="margin-top:12px"><button class="btn" data-save="'+i+'">저장</button> <span class="muted sm" data-msg></span></div></div>'+
-        '<div><div class="muted sm" style="margin-bottom:6px">미리보기 (예: 30,000캐시 · 7일차)</div><div data-pv>'+preview(c)+'</div></div></div></div>';
+        '<div><div class="muted sm" style="margin-bottom:6px">미리보기 (예: '+amt(c)+'캐시 · 7일차)</div><div data-pv>'+preview(c)+'</div></div></div></div>';
     }
     function read(card,c){
       var o=Object.assign({},c);
