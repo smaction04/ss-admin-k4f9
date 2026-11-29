@@ -144,6 +144,11 @@
   .tbl th{ text-align:center; color:var(--ink-soft); font-weight:700; font-size:0.74rem; padding:0.6rem 0.7rem; border-bottom:2px solid var(--line); }
   .tbl td{ text-align:center; padding:0.75rem 0.7rem; border-bottom:1px solid var(--line); }
   .tbl tr[data-i]:hover td{ background:var(--surface-2); }
+  /* 목록 쪽 나누기 */
+  .tbl-wrap:has(+ .pager){ margin-bottom:0; }
+  .pager{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0.6rem; margin:0.7rem 0 2rem; font-size:0.8rem; color:var(--ink-soft); }
+  .pager select{ font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:0.4rem 0.5rem; }
+  .pager .btn:disabled{ opacity:0.45; cursor:default; }
   /* 의심 유저 카드 */
   .scard{ border-bottom:1px solid var(--line); padding:0.95rem 0; }
   .scard-head{ display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; }
@@ -732,6 +737,7 @@ function renderUserActions(u){
 
 async function showUserLog(u){
   $('userLogBox').hidden = false;
+  if (PAGES.userLogTable) PAGES.userLogTable.page = 0;  // 다른 사람을 열면 첫 쪽부터
   $('userLogTitle').textContent = '사용자 로그 — ' + whoText(u);
   renderUserActions(u);
   $('userLogTable').innerHTML = '<tr><td>불러오는 중...</td></tr>';
@@ -855,6 +861,41 @@ $('sendCodeBtn').onclick = sendCode;
 $('pwLoginBtn').onclick = pwLogin;
 $('pwInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') pwLogin(); });
 $('newPwBtn').onclick = savePassword;
+
+/* 목록마다 10줄씩 나눠 보기(20·30·50 선택). 목록이 새로 그려지면 알아서 붙고, 고른 줄 수와 쪽은 다시 불러와도 남는다. */
+const PAGES = {};
+function pageList(box){
+  const t = box.querySelector(':scope > table');
+  const items = t ? [...t.rows].filter((r) => r.cells[0]?.tagName !== 'TH') : [...box.querySelectorAll(':scope > .scard')];
+  if (items[0]?.dataset.paged) return;
+  if (box.nextElementSibling?.classList.contains('pager')) box.nextElementSibling.remove();
+  if (!items.length) return;
+  items[0].dataset.paged = '1';
+  if (items.length <= 10) return;
+  const key = t?.id || box.id || box.closest('[id]').id + [...t.querySelectorAll('th')].map((h) => h.textContent).join();
+  const st = PAGES[key] ||= { size: 10, page: 0 };
+  const bar = document.createElement('div');
+  bar.className = 'pager';
+  bar.innerHTML = `<select aria-label="한 번에 보이는 줄 수">${[10, 20, 30, 50].map((n) => `<option value="${n}">${n}개씩 보기</option>`).join('')}</select>` +
+    '<button type="button" class="btn">이전</button><span aria-live="polite"></span><button type="button" class="btn">다음</button>';
+  const sel = bar.querySelector('select'), [prev, next] = bar.querySelectorAll('button'), info = bar.querySelector('span');
+  const draw = () => {
+    const pages = Math.ceil(items.length / st.size);
+    st.page = Math.max(0, Math.min(st.page, pages - 1));
+    items.forEach((el, i) => { el.hidden = Math.floor(i / st.size) !== st.page; });
+    sel.value = st.size;
+    info.textContent = `${st.page + 1} / ${pages}쪽 · 전체 ${won(items.length)}개`;
+    prev.disabled = st.page === 0;
+    next.disabled = st.page === pages - 1;
+  };
+  sel.onchange = () => { st.size = Number(sel.value); st.page = 0; draw(); sel.blur(); };  // blur: 고른 뒤에도 1분 새로고침이 돌게
+  prev.onclick = () => { st.page--; draw(); };
+  next.onclick = () => { st.page++; draw(); };
+  box.after(bar);
+  draw();
+}
+new MutationObserver(() => document.querySelectorAll('.tbl-wrap, #suspectList').forEach(pageList))
+  .observe(document.body, { childList: true, subtree: true });
 
 /* 1분마다 지금 보고 있는 탭 숫자를 저절로 새로 불러온다(화면이 가려졌거나 글을 쓰는 중이면 건너뜀) */
 setInterval(() => {
