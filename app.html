@@ -692,7 +692,7 @@ function renderUserEvents(uid){
   const box = $('userEvents');
   box.innerHTML = (acctError ? `<div class="note">일부를 불러오지 못했어요: ${esc(acctError)}</div>` : '') + (list.length
     ? `<div class="tbl-wrap"><table class="tbl" id="userEventsTable"><tr><th class="left">무슨 일</th><th class="left">내용</th></tr>` +
-      list.map((e) => `<tr><td class="left" style="white-space:normal"><b>${esc(e.kind)}</b><div class="muted mono" style="font-size:12px">${esc(kstFull(e.at))}</div></td><td class="left" style="white-space:normal;overflow-wrap:anywhere">${esc(e.text)}` +
+      list.map((e) => `<tr><td class="left" style="white-space:normal;word-break:keep-all"><b>${esc(e.kind)}</b><div class="muted mono" style="font-size:12px">${esc(kstFull(e.at))}</div></td><td class="left" style="white-space:normal;overflow-wrap:anywhere">${esc(e.text)}` +
         (e.other ? `<div style="margin-top:4px">상대 계정: ${who({ user_id: e.other, email: e.otherEmail })}<button type="button" class="btn" data-uid="${esc(e.other)}" style="margin-top:4px">이 계정 열기</button></div>` : '') +
         '</td></tr>').join('') + '</table></div>'
     : '<div class="note" style="font-size:0.9rem">남은 기록이 없어요</div>');
