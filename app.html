@@ -249,13 +249,16 @@
       <button class="tab" role="tab" id="tabUsers" aria-selected="false">사용자</button>
       <button class="tab" role="tab" id="tabSuspects" aria-selected="false">의심 유저</button>
       <button class="tab" role="tab" id="tabCount" aria-selected="false">카운팅 점검</button>
-      <button class="tab" role="tab" id="tabSwitch" aria-selected="false">계정 바뀜</button>
+      <button class="tab" role="tab" id="tabSwitch" aria-selected="false">계정 나감·바뀜</button>
     </div>
 
     <div id="switchPane" hidden>
       <div class="section-label">같은 폰에서 계정이 바뀐 기록 (최근 200건)</div>
       <p class="note">한 폰에서 쓰던 계정 대신 다른 계정으로 들어오면 남아요. '기존 계정'의 보고가 끊긴 까닭이 계정 바뀜인지 볼 때 써요. 이 기록 기능이 든 새 앱을 설치한 뒤에 바뀐 것만 남고, 앱을 지웠다 다시 깔면 그 전 계정은 알 수 없어요.</p>
       <div id="switchBox"></div>
+      <div class="section-label">계정에서 나간 기록 (최근 200건)</div>
+      <p class="note">'나간 상태'인 계정은 보고가 없는 게 정상이라 시간 세기를 볼 필요가 없어요. 38번(1.0.37)부터의 앱에서 직접 나간 것만 남아요. 인터넷이 끊긴 채 나가면 빠질 수 있고, 폰을 지우거나 접속이 저절로 풀린 것은 안 남아요.</p>
+      <div id="signoutBox"></div>
     </div>
 
     <div id="countPane" hidden>
@@ -599,7 +602,22 @@ function showTab(name){
 }
 
 // 같은 폰에서 계정이 바뀐 기록(db/0102): 기존 계정 → 지금 계정, 각 계정의 마지막 보고
+async function loadSignouts(){
+  const box = $('signoutBox');
+  const { data, error } = await sb.rpc('admin_signouts');
+  await loadLabels();
+  if (error) { box.innerHTML = `<div class="note">불러오기 실패: ${esc(error.message)}</div>`; return; }
+  const now = (r) => r.came_back
+    ? `<b>다시 들어옴</b><div class="muted" style="font-size:12px">${r.back_at ? esc(kstFull(r.back_at)) : '시각은 안 남음'} · 시간 세기 확인 대상</div>`
+    : `<b>나간 상태</b><div class="muted" style="font-size:12px">시간 세기 필요 없음</div>`;
+  const other = (r) => r.switched_to_email ? `${who({ email: r.switched_to_email })}<div class="muted" style="font-size:12px">${esc(kstFull(r.switched_at))}</div>` : '-';
+  box.innerHTML = data.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th class="left">나간 때</th><th class="left">나간 계정 · 지금</th><th class="left">그 폰에 바꿔 들어온 계정</th></tr>` +
+    data.map(r => `<tr><td class="left mono">${esc(kstFull(r.signed_out_at))}</td><td class="left">${who(r)}<div style="margin-top:4px">${now(r)}</div></td><td class="left">${other(r)}</td></tr>`).join('') + '</table></div>'
+    : '<div class="note" style="font-size:0.9rem">아직 남은 기록이 없어요</div>';
+}
+
 async function loadSwitches(){
+  loadSignouts();
   const box = $('switchBox');
   const { data, error } = await sb.rpc('admin_account_switches');
   await loadLabels();
