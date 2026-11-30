@@ -30,9 +30,9 @@
     else if(iv('admob_final_usd')!=null){ads=iv('admob_final_usd')*rate;how='애드몹 확정 '+iv('admob_final_usd')+'달러'}
     else if(n(a.days)>0){ads=n(a.usd)*rate;how='애드몹 예상 '+n(a.usd).toFixed(2)+'달러 (확정 전)'}
     var tnk=n(d.tnk&&d.tnk.settle),revenue=tnk+(ads||0);
-    var issued=sum(d.issued),issuedKrw=issued/per,ex=n(d.exchange&&d.exchange.sent_krw);
+    var oneOff=n(d.one_off),issued=sum(d.issued)-oneOff,issuedKrw=issued/per,ex=n(d.exchange&&d.exchange.sent_krw);
     var cost=n(iv('fee_gifticon'))+n(iv('cost_server'))+n(iv('cost_marketing'))+n(iv('cost_other'));
-    return {rate:rate,per:per,ads:ads,how:how,tnk:tnk,revenue:revenue,issued:issued,issuedKrw:issuedKrw,ex:ex,cost:cost,
+    return {rate:rate,per:per,ads:ads,how:how,tnk:tnk,revenue:revenue,oneOff:oneOff,issued:issued,issuedKrw:issuedKrw,ex:ex,cost:cost,
       cashProfit:revenue-ex-cost,issuedProfit:revenue-issuedKrw-cost,payRate:revenue>0?issuedKrw/revenue:null,
       perAd:ads!=null&&n(a.impressions)>0?ads/n(a.impressions):null};
   }
@@ -59,7 +59,7 @@
       var ex=d.exchange||{},a=d.admob||{},lia=d.liability||{},u=d.users||{};
       var adsN=sum(d.ads),match=n(lia.ledger_krw)===n(lia.outstanding_krw);
       var h='<div class="grid g4">'+tile('들어온 돈',won(c.revenue),c.ads==null?'광고 수입 기록 없음':c.how)+
-        tile('준 캐시',cash(c.issued),'돈으로 치면 약 '+won(c.issuedKrw))+
+        tile('준 캐시',cash(c.issued),'돈으로 치면 약 '+won(c.issuedKrw)+(c.oneOff?' · 일회 이벤트 뺌':''))+
         tile('실제 나간 돈',won(c.ex+c.cost),'교환 '+num(ex.sent_n)+'건 + 비용')+
         tile('손익(실제 나간 돈 기준)',signed(c.cashProfit),'')+'</div>';
       h+=card('손익 계산서 — '+d.month,
@@ -69,7 +69,8 @@
         row('수수료·서버·홍보·기타 비용',won(c.cost),'직접 입력 탭에 적은 것만')+
         '<tr class="tot big"><td>손익 (실제 나간 돈 기준)</td><td class="r">'+signed(c.cashProfit)+'</td></tr>'+
         row('손익 (준 캐시를 전부 나간 돈으로 본 것)',signed(c.issuedProfit),'아직 안 바꾼 캐시까지 비용으로 본 가장 나쁜 경우')+
-        row('지급률 (준 캐시 값 ÷ 들어온 돈)',c.payRate==null?'—':(Math.round(c.payRate*1000)/10)+'% <span class="chip '+(c.payRate<=0.3?'good">목표 안':'bad">목표 30% 넘음')+'</span>','한 번만 있는 큰 지급도 들어간 값'));
+        row('지급률 (준 캐시 값 ÷ 들어온 돈)',c.payRate==null?'—':(Math.round(c.payRate*1000)/10)+'% <span class="chip '+(c.payRate<=0.3?'good">목표 안':'bad">목표 30% 넘음')+'</span>',c.oneOff?'일회 이벤트 지급은 뺀 값':'')+
+        (c.oneOff?row('일회 이벤트 지급 (손익·지급률에서 뺌)',cash(c.oneOff),'출석으로 한 번에 1,000캐시 이상 준 것. 사람들이 가진 캐시에는 남아 있어 바꾸면 돈이 나가요'):''));
       h+=card('캐시가 늘고 준 내역',Object.keys(d.issued||{}).concat(Object.keys(d.other||{})).map(function(k){
         return row(TYPES[k]||k,cash(d.issued&&d.issued[k]!=null?d.issued[k]:d.other[k]))}).join('')||'<tr><td class="muted">기록 없음</td></tr>');
       h+=card('광고',
@@ -106,7 +107,7 @@
       if(t&&t.data&&n(t.data.user_days)){
         var days=(d.daily||[]).reduce(function(s,x){return s+n(x.active_users)},0),p=forecast(t.data,days/30);
         cmp=row('광고 수입',won(p.mid.revenue)+' → '+(c.ads==null?'—':won(c.ads)),'월초 값으로 낸 예상 → 실제')+
-          row('캐시 값',won(p.pay)+' → '+won(c.issuedKrw),'실제에는 초대·큰 일회 지급도 들어감');
+          row('캐시 값',won(p.pay)+' → '+won(c.issuedKrw),'실제에는 친구 초대 지급도 들어감 · 일회 이벤트는 뺌');
       }else cmp='<tr><td class="muted">이 달은 월초에 남긴 예상이 없어요. 2026년 12월부터 쌓여요.</td></tr>';
       h+=card('예상과 실제 — '+d.month,cmp);
       return h+'<p class="muted sm">서버·홍보 같은 정해진 비용은 빠져 있어요. 사람이 늘면 광고 값과 쓰는 모습이 달라질 수 있어, 지금처럼 사람이 적을 때의 숫자는 크게 틀릴 수 있어요.</p>';
@@ -114,7 +115,7 @@
 
     function tabDaily(d,c){
       var rows=(d.daily||[]).slice().reverse().map(function(x){
-        return '<tr><td>'+esc(x.day.slice(5))+'</td><td class="r">'+(x.usd==null?'—':won(x.usd*c.rate))+'</td><td class="r">'+num(n(x.claims)+n(x.boosts))+'</td><td class="r">'+num(issuedOf(x.ledger))+'</td><td class="r">'+num(x.exchange_krw)+'</td><td class="r">'+(x.active_users==null?'—':num(x.active_users))+'</td></tr>';
+        return '<tr><td>'+esc(x.day.slice(5))+'</td><td class="r">'+(x.usd==null?'—':won(x.usd*c.rate))+'</td><td class="r">'+num(n(x.claims)+n(x.boosts))+'</td><td class="r">'+num(issuedOf(x.ledger)-n(x.one_off))+'</td><td class="r">'+num(x.exchange_krw)+'</td><td class="r">'+(x.active_users==null?'—':num(x.active_users))+'</td></tr>';
       }).join('');
       return '<div class="card" style="overflow:auto"><table class="pt dt"><tr><th>날짜</th><th class="r">광고 수입</th><th class="r">광고 보상</th><th class="r">준 캐시</th><th class="r">교환(원)</th><th class="r">쓴 사람</th></tr>'+rows+'</table></div>';
     }
