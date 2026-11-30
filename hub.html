@@ -59,7 +59,9 @@ h1.pt{font-size:20px;margin:4px 0 2px;letter-spacing:-.01em}
 .search{width:100%;max-width:420px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 10px;font:inherit}
 .when{margin:0 0 10px;padding:7px 12px;border-left:3px solid var(--accent);background:var(--surface-2);border-radius:6px;font-size:12.5px;color:var(--ink-soft)}
 .ops{display:flex;flex-direction:column;height:100%}
-.ops-when{margin:8px max(16px,env(safe-area-inset-left)) 0;flex:none}
+.ops-head{width:100%;padding-bottom:0;flex:none}
+.ops-head>:last-child{margin-bottom:0}
+.ops-head>.when:last-child{margin-bottom:12px}
 .ops .frame{flex:1;min-height:0;height:auto}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);margin:0 0 12px}
 .tabs::-webkit-scrollbar{display:none}
@@ -213,8 +215,8 @@ async function route(){
   drawNav(menu);
   const my=++token;
   if(page==='ops'||page==='users'||page==='suspects'||page==='count'){
-    const tb=TABS[menu]?'<div class="tabs" role="tablist" style="margin:0 12px 8px">'+TABS[menu].map(t=>'<a role="tab" href="#/'+t[0]+'"'+(t[0]===page?' aria-selected="true"':'')+'>'+esc(t[1])+'</a>').join('')+'</div>':'';
-    view.innerHTML='<div class="ops">'+tb+'<p class="when ops-when">'+esc(WHEN[page]||WHEN[menu]||'')+'</p><iframe class="frame" title="관제실" src="app.html?embed=1'+(page==='ops'?'':'&tab='+page)+'&t='+V+'"></iframe></div>';
+    const tb=TABS[menu]?'<div class="tabs" role="tablist">'+TABS[menu].map(t=>'<a role="tab" href="#/'+t[0]+'"'+(t[0]===page?' aria-selected="true"':'')+'>'+esc(t[1])+'</a>').join('')+'</div>':'';
+    view.innerHTML='<div class="ops"><div class="wrap ops-head"><p class="when">'+esc(WHEN[page]||WHEN[menu]||'')+'</p>'+tb+'</div><iframe class="frame" title="관제실" src="app.html?embed=1'+(page==='ops'?'':'&tab='+page)+'&t='+V+'"></iframe></div>';
     return;
   }
   view.innerHTML='<div class="center">불러오는 중...</div>';

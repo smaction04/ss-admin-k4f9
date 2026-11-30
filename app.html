@@ -3,11 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>슬립세이브 관제실</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
   /* 다크퍼스트 — 이 페이지의 기본 정체성은 "야간 관제실". 밝은 테마는 명시적 선택 시에만. */
   :root{
+    color-scheme:dark;
     --bg:#0A0C15;
     --surface:#131725;
     --surface-2:#1B2033;
@@ -26,49 +27,49 @@
   }
   @media (prefers-color-scheme: light){
     :root:not([data-theme="dark"]){
+      color-scheme:light;
       --bg:#F4F5FA; --surface:#FFFFFF; --surface-2:#ECEEF6;
       --line:#DBDEEA; --ink:#161A2C; --ink-soft:#5B6080; --ink-faint:#9296AE;
       --accent:#3E5FDB; --accent-ink:#FFFFFF;
-      --good:#0F8F63; --good-bg:#E1F5EC;
-      --warn:#9A6B0C; --warn-bg:#FBF0D8;
+      --good:#0a7350; --good-bg:#E1F5EC;
+      --warn:#855b06; --warn-bg:#FBF0D8;
       --bad:#C23A50; --bad-bg:#FBE4E8;
     }
   }
   :root[data-theme="light"]{
+    color-scheme:light;
     --bg:#F4F5FA; --surface:#FFFFFF; --surface-2:#ECEEF6;
     --line:#DBDEEA; --ink:#161A2C; --ink-soft:#5B6080; --ink-faint:#9296AE;
     --accent:#3E5FDB; --accent-ink:#FFFFFF;
-    --good:#0F8F63; --good-bg:#E1F5EC;
-    --warn:#9A6B0C; --warn-bg:#FBF0D8;
+    --good:#0a7350; --good-bg:#E1F5EC;
+    --warn:#855b06; --warn-bg:#FBF0D8;
     --bad:#C23A50; --bad-bg:#FBE4E8;
   }
 
   *{box-sizing:border-box;}
   @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important;} }
 
-  body{
-    margin:0; background:var(--bg); color:var(--ink);
-    font-family:'Manrope', system-ui, sans-serif;
-  }
-  .mono{ font-family:'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric:tabular-nums; }
+  /* 모양 기준 = 관리센터 「업데이트버전 대기 목록」 화면(hub.html·p_updates.js)과 같은 값 */
+  body{ margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 "Manrope","Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif; }
+  .mono{ font-variant-numeric:tabular-nums; }
 
-  .page{ max-width:78rem; margin:0 auto; padding:clamp(1.25rem,4vw,2.5rem) clamp(1rem,4vw,1.75rem) 4rem; }
+  .page{ max-width:1200px; margin:0 auto; padding:16px 16px 40px; }
 
   .topbar{
     display:flex; align-items:center; justify-content:space-between; gap:1rem;
-    padding-bottom:1.25rem; margin-bottom:1.5rem; border-bottom:1px solid var(--line);
+    padding-bottom:10px; margin-bottom:16px; border-bottom:1px solid var(--line);
   }
   .brand{ display:flex; align-items:baseline; gap:0.55rem; }
   .brand-mark{ font-size:1.15rem; }
   .brand-name{ font-weight:800; font-size:1.05rem; letter-spacing:-0.01em; }
-  .brand-tag{ font-size:0.72rem; color:var(--ink-faint); font-family:'IBM Plex Mono',monospace; letter-spacing:0.04em; text-transform:uppercase; }
+  .brand-tag{ font-size:0.8rem; color:var(--ink-soft); font-weight:600; }
 
   .topbar-right{ display:flex; align-items:center; gap:0.6rem; }
   .who{ font-size:0.78rem; color:var(--ink-soft); }
   .btn{
-    font-family:inherit; font-weight:700; font-size:0.8rem; cursor:pointer;
-    border-radius:0.6rem; border:1px solid var(--line); background:var(--surface); color:var(--ink);
-    padding:0.5rem 0.9rem; display:inline-flex; align-items:center; gap:0.4rem;
+    font-family:inherit; font-weight:600; font-size:12.5px; cursor:pointer;
+    border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink-soft);
+    padding:5px 10px; display:inline-flex; align-items:center; gap:0.4rem;
   }
   .btn:hover{ border-color:var(--accent); }
   .btn:disabled{ opacity:0.55; cursor:default; }
@@ -84,9 +85,9 @@
   .login-title{ font-weight:800; font-size:1.05rem; }
   .login-desc{ font-size:0.82rem; color:var(--ink-soft); line-height:1.55; }
   .field{ display:flex; flex-direction:column; gap:0.4rem; }
-  .field label{ font-size:0.72rem; color:var(--ink-faint); text-transform:uppercase; letter-spacing:0.05em; }
+  .field label{ font-size:12px; color:var(--ink-soft); font-weight:700; }
   .field input{
-    font-family:'IBM Plex Mono',monospace; font-size:0.95rem; padding:0.6rem 0.7rem;
+    font-family:inherit; font-size:0.95rem; padding:0.6rem 0.7rem;
     border-radius:0.5rem; border:1px solid var(--line); background:var(--bg); color:var(--ink);
     letter-spacing:0.04em;
   }
@@ -95,71 +96,76 @@
   .login-msg.err{ color:var(--bad); }
   .login-msg.ok{ color:var(--good); }
 
-  /* 경보/컴플라이언스 배너 */
-  .compliance{
-    display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:0.75rem;
-    margin-bottom:1.75rem;
-  }
+  h1.pt{ font-size:16px; margin:4px 0 2px; letter-spacing:-.01em; }
+  .sub{ color:var(--ink-soft); font-size:12.5px; margin:0 0 14px; }
+  /* 알림·연결 상태 칸 */
+  .compliance{ display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:10px; margin-bottom:14px; }
   .comp-row{
-    display:flex; align-items:center; justify-content:space-between; gap:1rem;
-    background:var(--surface); border:1px solid var(--line); border-radius:0.85rem; padding:1rem 1.1rem;
+    display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 14px;
   }
   .comp-row.alert{ border-color:var(--bad); }
-  .comp-label{ font-size:0.78rem; color:var(--ink-soft); }
-  .comp-value{ font-weight:700; font-size:1.15rem; margin-top:0.15rem; }
-  .pill{
-    font-family:'IBM Plex Mono',monospace; font-size:0.66rem; font-weight:700;
-    padding:0.25rem 0.6rem; border-radius:999px; white-space:nowrap; letter-spacing:0.02em;
-  }
+  .comp-label{ font-size:11.5px; color:var(--ink-soft); font-weight:600; }
+  .comp-value{ font-weight:800; font-size:22px; }
+  .pill{ display:inline-block; border-radius:99px; padding:1px 9px; font-size:11.5px; font-weight:700; white-space:nowrap; }
   .pill.good{ background:var(--good-bg); color:var(--good); }
   .pill.bad{ background:var(--bad-bg); color:var(--bad); }
 
-  .section-label{
-    font-size:0.72rem; color:var(--ink-faint); text-transform:uppercase; letter-spacing:0.08em;
-    margin:0 0 0.7rem; font-weight:700;
-  }
-  .tiles{ display:grid; grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr)); gap:0.85rem; margin-bottom:1.9rem; }
+  .section-label{ font-size:12px; letter-spacing:.05em; color:var(--ink-soft); margin:20px 0 8px; font-weight:700; }
+  .tiles{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
   .tile{
-    background:var(--surface); border:1px solid var(--line); border-radius:0.9rem; padding:1.1rem 1.15rem;
-    display:flex; flex-direction:column; gap:0.35rem;
+    background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 14px;
+    display:flex; flex-direction:column;
   }
-  .tile-label{ font-size:0.78rem; color:var(--ink-soft); }
-  .tile-value{ font-weight:700; font-size:1.6rem; letter-spacing:-0.01em; }
-  .tile-unit{ font-size:0.85rem; color:var(--ink-faint); font-weight:600; margin-left:0.2rem; }
+  .tile-label{ font-size:11.5px; color:var(--ink-soft); font-weight:600; }
+  .tile-value{ font-weight:800; font-size:22px; }
+  .tile-unit{ font-size:12px; color:var(--ink-soft); font-weight:600; margin-left:0.2rem; }
 
   .footline{
     display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.6rem;
-    font-size:0.75rem; color:var(--ink-faint); padding-top:0.75rem; border-top:1px solid var(--line);
+    font-size:12px; color:var(--ink-soft); padding-top:10px; margin-top:14px; border-top:1px solid var(--line);
   }
 
-  .tabs{ display:flex; flex-wrap:wrap; gap:0.4rem; margin-bottom:1.5rem; }
+  .tabs{ display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .tabs::-webkit-scrollbar{ display:none; }
   .tab{
-    white-space:nowrap; font-family:inherit;font-weight:700; font-size:0.82rem; cursor:pointer; color:var(--ink-soft);
-    background:transparent; border:1px solid var(--line); border-radius:0.6rem; padding:0.5rem 1rem;
+    flex:none; white-space:nowrap; font-family:inherit; font-weight:700; font-size:13px; cursor:pointer; color:var(--ink-soft);
+    background:transparent; border:0; border-bottom:2px solid transparent; padding:7px 12px;
   }
-  .tab[aria-selected="true"]{ background:var(--accent); color:var(--accent-ink); border-color:transparent; }
-  .tbl-wrap{ overflow-x:auto; margin-bottom:2rem; }
-  table.tbl{ width:100%; border-collapse:collapse; font-size:0.85rem; white-space:nowrap; }
+  .tab[aria-selected="true"]{ color:var(--ink); border-bottom-color:var(--accent); }
+  /* 표 묶음 = 접고 펴는 카드 */
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:12px; margin-bottom:8px; }
+  .card > summary{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; padding:12px 14px; cursor:pointer; }
+  .card > summary::before{ content:'▸'; color:var(--ink-soft); }
+  .card[open] > summary::before{ content:'▾'; }
+  .card > summary b{ font-size:15px; }
+  .card > summary span{ font-size:12px; color:var(--ink-soft); }
+  .card > .note, .card > #userActions, .card #countCheckBox > .note{ padding:0 14px; margin:0 0 10px; }
+  .card .tbl-wrap{ border-top:1px solid var(--line); } #userEvents > .note{ padding:0 14px; }
+  .tbl-wrap{ overflow-x:auto; }
+  table.tbl{ width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap; }
   /* 표 글자는 전부 가운데 정렬(제목줄·값·이메일 모두) */
-  .tbl th{ text-align:center; color:var(--ink-soft); font-weight:700; font-size:0.74rem; padding:0.6rem 0.7rem; border-bottom:2px solid var(--line); }
-  .tbl td{ text-align:center; padding:0.75rem 0.7rem; border-bottom:1px solid var(--line); }
+  .tbl th{ text-align:center; color:var(--ink-soft); font-weight:600; font-size:11.5px; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .tbl td{ text-align:center; padding:10px; border-bottom:1px solid var(--line); }
+  .tbl tr:last-child td{ border-bottom:0; }
   .tbl tr[data-i]:hover td{ background:var(--surface-2); }
   /* 목록 쪽 나누기 */
-  .tbl-wrap:has(+ .pager){ margin-bottom:0; }
-  .pager{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0.6rem; margin:0.7rem 0 2rem; font-size:0.8rem; color:var(--ink-soft); }
-  .pager select{ font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:0.4rem 0.5rem; }
+  .pager{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; padding:10px 14px; border-top:1px solid var(--line); font-size:12.5px; color:var(--ink-soft); }
+  .pager select{ font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:4px 8px; }
+  .pager .btn{ border-radius:99px; padding:4px 12px; }
   .pager .btn:disabled{ opacity:0.45; cursor:default; }
-  .pager .nums{ display:flex; flex-wrap:wrap; justify-content:center; gap:0.3rem; }
+  .pager .nums{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
   .pager .nums .btn{ min-width:2.4rem; padding-left:0.4rem; padding-right:0.4rem; justify-content:center; text-align:center; }
-  .pager .nums .btn[aria-current="page"]{ background:var(--accent); color:var(--accent-ink); border-color:transparent; }
+  .pager .nums .btn[aria-current="page"]{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
   /* 의심 유저 카드 */
-  .scard{ border-bottom:1px solid var(--line); padding:0.95rem 0; }
+  .scard{ background:var(--surface); border:1px solid var(--line); border-radius:12px; margin-bottom:8px; padding:12px 14px; }
+  #suspectList + .pager{ border-top:0; }
   .scard-head{ display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; }
   .scard-reasons{ list-style:none; margin:0.7rem 0 0; padding:0; display:flex; flex-direction:column; gap:0.65rem; }
   .rtag{ display:inline-block; font-size:0.74rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:999px; background:var(--bad-bg); color:var(--bad); }
   .rwhy{ font-size:0.82rem; color:var(--ink); margin-top:0.3rem; line-height:1.5; }
   .rdetail{ font-size:0.76rem; color:var(--ink-soft); margin-top:0.2rem; line-height:1.5; }
-  .note{ font-size:0.75rem; color:var(--ink-faint); margin:-0.2rem 0 1.2rem; line-height:1.55; }
+  .note{ font-size:12.5px; color:var(--ink-soft); margin:0 0 12px; line-height:1.55; }
 
 
   /* phone-fix-marker 폰 화면: 위쪽 줄(로고·이메일·버튼)이 폭을 밀어내 화면이 한쪽으로 쏠리던 문제 수정 + 양옆 여백 최소화 */
@@ -173,10 +179,7 @@
     .who{ flex:1 1 100%; overflow-wrap:anywhere; font-size:0.74rem; }
     .btn{ white-space:nowrap; }
     .brand-tag{ white-space:nowrap; }
-    .tiles{ grid-template-columns:1fr 1fr; gap:0.55rem; }
-    .tile{ padding:0.85rem 0.8rem; }
-    .tile-value{ font-size:1.3rem; }
-    .comp-row{ padding:0.8rem 0.85rem; }
+    .tiles{ grid-template-columns:1fr 1fr; }
   }
   [hidden]{ display:none !important; }
   /* 누르면 세부내용이 열리는 칸 */
@@ -184,13 +187,14 @@
   [data-md]:hover, [data-md][aria-expanded="true"]{ border-color:var(--accent); }
   [data-md]:focus-visible, [data-td]:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   .more{ font-size:0.72rem; color:var(--accent); font-weight:700; }
-  .detail{ margin-bottom:1.75rem; }
+  .detail{ margin-bottom:14px; }
   #usersTable th, #usersTable td{ padding-left:0.4rem; padding-right:0.4rem; }
   .detail .tbl td.wrapcell{ white-space:pre-line; text-align:left; min-width:16rem; }
   @media (max-width: 640px){ .detail .tbl td div{ white-space:normal; overflow-wrap:anywhere; width:12.5rem; margin:auto; } }
-  .skeleton{ color:var(--ink-faint); font-size:0.85rem; padding:2rem 0; text-align:center; }
+  .skeleton{ color:var(--ink-soft); font-size:0.85rem; padding:2rem 0; text-align:center; }
   /* 관리센터 안에 끼워 넣어 보일 때(?embed=1)는 위쪽 제목 줄을 숨긴다 */
   html.embed .topbar{display:none}
+  html.embed .page{padding-top:0}
 </style>
 
 <div class="page">
@@ -253,63 +257,84 @@
     </div>
 
     <div id="countPane" hidden>
-      <div class="section-label">시간 카운팅 점검 (지금 걸린 사람)</div>
+      <h1 class="pt">카운팅 점검</h1><p class="sub">시간 카운팅 점검 · 지금 걸린 사람</p>
+      <details class="card" open>
+        <summary><b>지금 걸린 사람</b></summary>
       <p class="note">나쁜 짓을 찾는 곳이 아니라, 앱이 시간을 제대로 못 쌓는 사람을 찾아 고치기 위한 곳이에요. 초기화 뒤 보고가 없거나(시작안됨), 쌓인 시간이 0이거나(값0), 보고가 끊긴(중간멈춤) 사람이에요. 탈퇴·정지한 사람은 빠져요. 폰을 쓰는 중이라 0인 사람도 섞일 수 있어요. 매시 5분에 확인해 새로 걸린 사람만 카톡으로 알려요.</p>
       <div id="countCheckBox"></div>
+      </details>
     </div>
 
     <div id="suspectsPane" hidden>
-      <div class="section-label">의심 유저 (의심 신호가 있는 사용자 · 신호 많은 순)</div>
+      <h1 class="pt">의심 유저</h1><p class="sub">의심 신호가 있는 사용자 · 신호 많은 순</p>
       <p class="note">각 사용자 아래에 <b>왜 의심되는지(이유)</b>와 근거를 적었어요. 이상 신호가 계속 쌓이면(24시간 안 3회) 서버가 자동으로 활동을 정지시키고, 여기서 '로그·조치'를 눌러 사용자 탭에서 정지 해제나 탈퇴 처리를 할 수 있어요.</p>
       <div id="suspectList"></div>
 
-      <div class="section-label" style="margin-top:1.6rem">이상 신호 기록 (최근 순)</div>
-      <div class="tbl-wrap"><table class="tbl" id="anomalyTable"></table></div>
+      <details class="card" open>
+        <summary><b>이상 신호 기록</b><span>최근 순</span></summary>
+        <div class="tbl-wrap"><table class="tbl" id="anomalyTable"></table></div>
+      </details>
     </div>
 
     <div id="usersPane" hidden>
-      <div class="section-label">가입자 (행을 누르면 그 사용자의 전체 로그)</div>
-      <div class="tbl-wrap"><table class="tbl" id="usersTable"></table></div>
+      <h1 class="pt">사용자</h1><p class="sub">행을 누르면 그 사용자의 전체 로그</p>
+      <details class="card" open>
+        <summary><b>가입자</b></summary>
+        <div class="tbl-wrap"><table class="tbl" id="usersTable"></table></div>
+      </details>
       <div id="userLogBox" hidden>
-        <div class="section-label" id="userLogTitle">사용자 로그</div>
-        <div id="userActions" style="display:flex; gap:0.5rem; flex-wrap:wrap; margin:0 0 0.9rem;"></div>
-        <div class="section-label">계정 나감·바뀜·다른 기기 기록</div>
+      <details class="card" open>
+        <summary><b id="userLogTitle">사용자 로그</b></summary>
+        <div id="userActions" style="display:flex; gap:0.5rem; flex-wrap:wrap;"></div>
+      </details>
+      <details class="card" open>
+        <summary><b>계정 나감·바뀜·다른 기기 기록</b></summary>
         <p class="note">나감·바꿈은 38번(1.0.37)부터의 앱에서 남고, 정상 행동이에요. 인터넷이 끊긴 채 나가거나 접속이 풀린 것은 빠질 수 있어요. 앱을 지웠다 다시 깔면 이전 계정과 이어지지 않아요. 다른 기기에서 들어온 기록은 그 기능이 든 앱부터 남아요. 어느 폰인지(폰 번호 앞 4자리·기종)는 폰 번호를 보내는 앱부터 남고, 앱을 지웠다 다시 깔면 번호가 바뀌어요.</p>
         <div id="userEvents"></div>
-        <div class="section-label">이 계정의 활동 기록</div>
+      </details>
+      <details class="card" open>
+        <summary><b>이 계정의 활동 기록</b></summary>
         <div class="tbl-wrap"><table class="tbl" id="userLogTable"></table></div>
+      </details>
       </div>
     </div>
 
     <div id="recordsPane" hidden>
-      <div class="section-label">날짜별 합계 (최근 14일, 한국시간)</div>
+      <h1 class="pt">전체 기록</h1><p class="sub">날짜별 합계와 사용자별 하루 기록</p>
+      <details class="card" open>
+        <summary><b>날짜별 합계</b><span>최근 14일, 한국시간</span></summary>
       <p class="note">하루는 사용자마다 '잠드는 시각'이 달라, 각자의 하루 시작 시각이 속한 날짜로 묶었어요. 전체 지급액은 룰렛·오퍼월 등 캐시함에 들어간 모든 적립의 합이에요. 룰렛 횟수 / 이용권 받음은 '쓴 개수 / 받은 개수'예요(예: 5 / 7 = 7장 받아 5번 돌림). 빨간 ⚠가 보이면 '이용권 사용 횟수'와 '룰렛 기록 횟수'가 서로 다르다는 경고예요(정상이면 같은 숫자).</p>
-      <div class="tbl-wrap"><table class="tbl" id="dailyTable"></table></div>
-
-      <div class="section-label">사용자별 하루 기록 (최근 100건)</div>
-      <div class="tbl-wrap"><table class="tbl" id="userTable"></table></div>
+        <div class="tbl-wrap"><table class="tbl" id="dailyTable"></table></div>
+      </details>
+      <details class="card" open>
+        <summary><b>사용자별 하루 기록</b><span>최근 100건</span></summary>
+        <div class="tbl-wrap"><table class="tbl" id="userTable"></table></div>
+      </details>
     </div>
 
     <div id="statsPane">
+    <h1 class="pt">지표</h1><p class="sub" id="updatedAt">—</p>
+    <div class="section-label" style="margin-top:0">알림·연결 상태</div>
     <div class="compliance" id="complianceRow"></div>
     <div class="detail" id="compDetail" hidden aria-live="polite"></div>
 
     <div class="section-label">오늘</div>
     <div class="tiles" id="todayTiles"></div>
-    <div id="todayDetail" hidden style="margin-bottom:1.5rem"></div>
+    <div id="todayDetail" hidden style="margin-bottom:14px"></div>
 
     <div class="section-label">누적</div>
     <div class="tiles" id="totalTiles"></div>
     <div class="detail" id="totalDetail" hidden aria-live="polite"></div>
 
-    <details class="note" style="margin-top:1rem">
-      <summary>비밀번호 정하기·바꾸기</summary>
-      <div class="field" style="margin-top:0.6rem"><label for="newPw">새 비밀번호 (12자 이상)</label><input id="newPw" type="password" autocomplete="new-password"></div>
+    <details class="card" style="margin-top:20px">
+      <summary><b>비밀번호 정하기·바꾸기</b></summary>
+      <div style="padding:0 14px 12px">
+      <div class="field"><label for="newPw">새 비밀번호 (12자 이상)</label><input id="newPw" type="password" autocomplete="new-password"></div>
       <button class="btn ghost" id="newPwBtn">저장</button>
       <div class="login-msg" id="pwMsg"></div>
+      </div>
     </details>
     <div class="footline">
-      <span id="updatedAt">—</span>
       <span>전자금융거래법 기준: 발행잔액 30억 · 연 500억 미만이면 등록 없이 운영 가능</span>
     </div>
     </div>
@@ -506,8 +531,8 @@ function who(r){
 }
 
 // 지표 칸을 누르면 그 숫자의 세부내용, 다시 누르면 접는다. 지급·기프티콘·알림은 db/0106, 가입자·남은 캐시는 admin_users.
-const table = (title, heads, rows) => `<div class="section-label">${title}</div><div class="tbl-wrap"><table class="tbl"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
-  (rows.length ? rows.map((r) => `<tr>${r.join('')}</tr>`).join('') : `<tr><td colspan="${heads.length}">기록이 없어요</td></tr>`) + '</tbody></table></div>';
+const table = (title, heads, rows) => `<details class="card" open><summary><b>${title}</b></summary><div class="tbl-wrap"><table class="tbl"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
+  (rows.length ? rows.map((r) => `<tr>${r.join('')}</tr>`).join('') : `<tr><td colspan="${heads.length}">기록이 없어요</td></tr>`) + '</tbody></table></div></details>';
 const td = (v, cls) => `<td${cls ? ` class="${cls}"` : ''}>${v}</td>`;
 const GIFT_KO = { requested: '처리 중', sent: '보냄', failed: '실패' };
 async function metricHtml(kind){
@@ -565,10 +590,10 @@ async function showToday(mode){
   const rows = (data || []).filter((r) => mode === 'all' || r.paid > 0);
   const sum = rows.reduce((a, r) => a + r.paid, 0);
   const head = mode === 'all' ? `오늘 기록이 있는 사람 ${rows.length}명` : `오늘 받은 사람 ${rows.length}명 · 합계 ${won(sum)} cash`;
-  box.innerHTML = `<div class="section-label">${head} (눌러서 다시 접기)</div><div class="tbl-wrap" style="margin-bottom:0"><table class="tbl"><thead><tr><th>사용자</th><th>받은 cash</th><th>쓴 cash</th><th>룰렛</th><th>출석</th><th>그 밖</th><th>마지막</th><th>내역</th></tr></thead><tbody>` +
+  box.innerHTML = `<details class="card" open><summary><b>${head}</b></summary><div class="tbl-wrap"><table class="tbl"><thead><tr><th>사용자</th><th>받은 cash</th><th>쓴 cash</th><th>룰렛</th><th>출석</th><th>그 밖</th><th>마지막</th><th>내역</th></tr></thead><tbody>` +
     rows.map((r) => `<tr><td class="left">${who(r)}</td><td class="mono">${won(r.paid)}</td><td class="mono">${won(r.spent)}</td><td>${cnt(r,'roulette_win')}</td><td>${cnt(r,'attendance')}</td><td>${r.items.length - cnt(r,'roulette_win') - cnt(r,'attendance')}</td><td class="mono">${esc(new Date(r.last_at).toLocaleTimeString('ko-KR'))}</td><td class="left" style="white-space:normal">` +
       r.items.map((i) => `${esc(TYPE_KO[i.type] || i.type)} ${i.amount > 0 ? '+' : ''}${won(i.amount)}`).join(' · ') + '</td></tr>').join('') +
-    '</tbody></table></div>';
+    '</tbody></table></div></details>';
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -777,6 +802,7 @@ async function showUserLog(u){
   $('userLogBox').hidden = false;
   if (PAGES.userLogTable) PAGES.userLogTable.page = 0;  // 다른 사람을 열면 첫 쪽부터
   $('userLogTitle').textContent = '사용자 로그 — ' + whoText(u);
+  $('userLogBox').querySelectorAll('details').forEach((d) => { d.open = true; });
   renderUserActions(u);
   if (PAGES.userEventsTable) PAGES.userEventsTable.page = 0;
   renderUserEvents(u.user_id);
