@@ -1,19 +1,19 @@
-/* 현재버전>업데이트버전 대기 목록: 다음 버전 대기 → 검토 중 → 올라간 것(버전별)을 한 줄씩 보고 "봤어요"를 표시한다.
-   내용 원본은 data/updates.json (sync_hub.py가 올림). 강제 업데이트 번호만 지금 값을 바로 읽는다. */
+/* 앱 버전: 아직 안 올림 → 검토 중 → 업데이트 대기 중 → 현재 버전 → 지난 버전을 한 줄씩 보고 "봤어요"를 표시한다.
+   내용 원본은 data/updates.json (sync_hub.py가 올림). 현재 버전 번호는 지금 값을 바로 읽는다. */
 (function(){
   var KEY='ss_updates_seen', filter='wait', open={};
   // ponytail: "봤어요"는 이 기기에만 저장(localStorage). 폰·PC에서 함께 보려면 서버 저장 함수를 더한다.
   function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
-  var ST={next:['다음 버전 대기','warn'],review:['검토 중','warn'],live:['게시됨','good'],old:['옛 버전','']};
+  var ST={next:['아직 안 올림','warn'],review:['검토 중','warn'],wait:['업데이트 대기 중','warn'],cur:['현재 버전','good'],old:['지난 버전','']};
   window.PAGES.updates={render:async function(root,ctx){
     var esc=ctx.esc, doc=await ctx.getDoc('updates',true), d=doc.body||{}, V=d.versions||[], seen=load();
-    var force=null;
-    try{var r=await ctx.sb.rpc('get_app_update');if(!r.error&&r.data)force=r.data}catch(e){}
+    var min=await ctx.getMin();
+    function kind(v){if(v.state!=='live')return v.state;return min&&v.code>min?'wait':min&&v.code===min?'cur':'old'}
     function id(v,it){return (v.code||'next')+'|'+it.t}
-    function first(s){var x=V.filter(function(v){return v.state===s})[0];return x?(x.code?x.code+'번':x.items.length+'가지'):'없음'}
-    if(!Object.keys(open).length) V.forEach(function(v,i){if(v.state==='next'||v.state==='review'||(v.state==='live'&&V[i-1]&&V[i-1].state!=='live'))open[v.code||'next']=true});
+    function first(s){var x=V.filter(function(v){return v.state===s})[0];return x?(x.code?'v'+x.code:x.items.length+'가지'):'없음'}
+    if(!Object.keys(open).length) V.forEach(function(v,i){if(kind(v)!=='old')open[v.code||'next']=true});
     function draw(){
-      var vi=ctx.verInfo(V), wait=V.filter(function(v){return v.state==='next'})[0];
+      var vi=ctx.verInfo(V,min), wait=V.filter(function(v){return v.state==='next'})[0];
       var h='<style>'+
         '.up-v{margin-bottom:8px;padding:0}.up-v summary{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:12px 14px;cursor:pointer}'+
         '.up-v summary b{font-size:15px}.up-v summary .cnt{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink-soft)}'+
@@ -25,19 +25,19 @@
         '</style>'+
         '<h1 class="pt">'+esc(vi.label)+'</h1><p class="sub">버전 상태를 마지막으로 확인한 때: '+esc(d.checked||'-')+' · "봤어요" 표시는 이 기기에만 남아요</p>'+
         '<div class="grid g4">'+
-          '<div class="tile"><b>현재버전(앱 가게)</b><span>'+vi.c+(vi.cur?' ('+esc(vi.cur.name)+')':'')+'</span></div>'+
-          '<div class="tile"><b>업데이트버전 대기</b><span>'+vi.n+' · '+(wait?wait.items.length:0)+'가지</span></div>'+
-          '<div class="tile"><b>앱 가게 검토 중</b><span>'+first('review')+'</span></div>'+
-          '<div class="tile"><b>강제 업데이트 번호(지금)</b><span>'+(force?esc(force.min)+'번':'못 읽음')+'</span></div></div>'+
-        '<div class="up-fl">'+[['wait','업데이트 대기'],['unseen','아직 안 본 것'],['live','게시됨'],['old','옛 버전'],['all','전체']].map(function(f){return '<button type="button" data-f="'+f[0]+'" aria-pressed="'+(f[0]===filter)+'">'+f[1]+'</button>'}).join('')+'</div>';
+          '<div class="tile"><b>현재 버전</b><span>'+vi.c+'</span></div>'+
+          '<div class="tile"><b>업데이트 대기 중</b><span>'+vi.w+'</span></div>'+
+          '<div class="tile"><b>아직 안 올림</b><span>'+vi.n+' · '+(wait?wait.items.length:0)+'가지</span></div>'+
+          '<div class="tile"><b>앱 가게 검토 중</b><span>'+first('review')+'</span></div></div>'+
+        '<div class="up-fl">'+[['wait','현재·대기 중'],['unseen','아직 안 본 것'],['old','지난 버전'],['all','전체']].map(function(f){return '<button type="button" data-f="'+f[0]+'" aria-pressed="'+(f[0]===filter)+'">'+f[1]+'</button>'}).join('')+'</div>';
       var shown=0;
       V.forEach(function(v){
-        if(filter!=='all'&&filter!=='unseen'&&(filter==='wait'?v.state!=='next'&&v.state!=='review':v.state!==filter)) return;
+        if(filter!=='all'&&filter!=='unseen'&&(filter==='wait')===(kind(v)==='old')) return;
         var items=v.items.filter(function(it){return filter!=='unseen'||!seen[id(v,it)]});
         if(filter==='unseen'&&!items.length) return;
         shown++;
-        var k=v.code||'next', n=v.items.filter(function(it){return seen[id(v,it)]}).length, s=ST[v.state]||['',''];
-        h+='<details class="card up-v" data-k="'+k+'"'+(open[k]?' open':'')+'><summary><b>'+(v.code?v.code+'번 ('+esc(v.name)+')':vi.n+' ('+esc(v.name)+')')+'</b><span class="chip '+s[1]+'">'+s[0]+'</span><span class="muted" style="font-size:12px">'+esc(v.date)+'</span><span class="cnt">본 것 '+n+' / '+v.items.length+'</span></summary>'+
+        var k=v.code||'next', n=v.items.filter(function(it){return seen[id(v,it)]}).length, s=ST[kind(v)]||['',''];
+        h+='<details class="card up-v" data-k="'+k+'"'+(open[k]?' open':'')+'><summary><b>'+(v.code?'v'+v.code:vi.n)+'</b><span class="chip '+s[1]+'">'+s[0]+'</span><span class="muted" style="font-size:12px">'+esc(v.date)+'</span><span class="cnt">본 것 '+n+' / '+v.items.length+'</span></summary>'+
           '<div class="up-log">'+esc(v.log)+'</div>'+
           (items.length?items.map(function(it){var on=!!seen[id(v,it)];return '<label class="up-i'+(on?' on':'')+'"><input type="checkbox" data-id="'+esc(id(v,it))+'"'+(on?' checked':'')+'><span><span class="tx">'+esc(it.t)+'</span>'+(it.w?'<small>보는 곳: '+esc(it.w)+'</small>':'')+'</span></label>'}).join(''):'<div class="up-i muted">눈에 띄는 변화 없음</div>')+
           '</details>';
