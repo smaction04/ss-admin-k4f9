@@ -13,6 +13,7 @@
     function first(s){var x=V.filter(function(v){return v.state===s})[0];return x?(x.code?x.code+'번':x.items.length+'가지'):'없음'}
     if(!Object.keys(open).length) V.forEach(function(v,i){if(v.state==='next'||v.state==='review'||(v.state==='live'&&V[i-1]&&V[i-1].state!=='live'))open[v.code||'next']=true});
     function draw(){
+      var vi=ctx.verInfo(V), wait=V.filter(function(v){return v.state==='next'})[0];
       var h='<style>'+
         '.up-v{margin-bottom:8px;padding:0}.up-v summary{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:12px 14px;cursor:pointer}'+
         '.up-v summary b{font-size:15px}.up-v summary .cnt{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink-soft)}'+
@@ -22,10 +23,10 @@
         '.up-i.on .tx{color:var(--ink-soft);text-decoration:line-through}'+
         '.up-fl{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}.up-fl button{border:1px solid var(--line);border-radius:99px;padding:5px 13px;font-size:12.5px;font-weight:600;background:var(--surface);color:var(--ink-soft)}.up-fl button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}'+
         '</style>'+
-        '<h1 class="pt">현재버전&gt;업데이트버전 대기 목록</h1><p class="sub">버전 상태를 마지막으로 확인한 때: '+esc(d.checked||'-')+' · "봤어요" 표시는 이 기기에만 남아요</p>'+
+        '<h1 class="pt">'+esc(vi.label)+'</h1><p class="sub">버전 상태를 마지막으로 확인한 때: '+esc(d.checked||'-')+' · "봤어요" 표시는 이 기기에만 남아요</p>'+
         '<div class="grid g4">'+
-          '<div class="tile"><b>현재버전(앱 가게)</b><span>'+first('live')+'</span></div>'+
-          '<div class="tile"><b>업데이트버전 대기</b><span>'+first('next')+'</span></div>'+
+          '<div class="tile"><b>현재버전(앱 가게)</b><span>'+vi.c+(vi.cur?' ('+esc(vi.cur.name)+')':'')+'</span></div>'+
+          '<div class="tile"><b>업데이트버전 대기</b><span>'+vi.n+' · '+(wait?wait.items.length:0)+'가지</span></div>'+
           '<div class="tile"><b>앱 가게 검토 중</b><span>'+first('review')+'</span></div>'+
           '<div class="tile"><b>강제 업데이트 번호(지금)</b><span>'+(force?esc(force.min)+'번':'못 읽음')+'</span></div></div>'+
         '<div class="up-fl">'+[['wait','업데이트 대기'],['unseen','아직 안 본 것'],['live','게시됨'],['old','옛 버전'],['all','전체']].map(function(f){return '<button type="button" data-f="'+f[0]+'" aria-pressed="'+(f[0]===filter)+'">'+f[1]+'</button>'}).join('')+'</div>';
@@ -36,7 +37,7 @@
         if(filter==='unseen'&&!items.length) return;
         shown++;
         var k=v.code||'next', n=v.items.filter(function(it){return seen[id(v,it)]}).length, s=ST[v.state]||['',''];
-        h+='<details class="card up-v" data-k="'+k+'"'+(open[k]?' open':'')+'><summary><b>'+(v.code?v.code+'번 ('+esc(v.name)+')':esc(v.name))+'</b><span class="chip '+s[1]+'">'+s[0]+'</span><span class="muted" style="font-size:12px">'+esc(v.date)+'</span><span class="cnt">본 것 '+n+' / '+v.items.length+'</span></summary>'+
+        h+='<details class="card up-v" data-k="'+k+'"'+(open[k]?' open':'')+'><summary><b>'+(v.code?v.code+'번 ('+esc(v.name)+')':vi.n+' ('+esc(v.name)+')')+'</b><span class="chip '+s[1]+'">'+s[0]+'</span><span class="muted" style="font-size:12px">'+esc(v.date)+'</span><span class="cnt">본 것 '+n+' / '+v.items.length+'</span></summary>'+
           '<div class="up-log">'+esc(v.log)+'</div>'+
           (items.length?items.map(function(it){var on=!!seen[id(v,it)];return '<label class="up-i'+(on?' on':'')+'"><input type="checkbox" data-id="'+esc(id(v,it))+'"'+(on?' checked':'')+'><span><span class="tx">'+esc(it.t)+'</span>'+(it.w?'<small>보는 곳: '+esc(it.w)+'</small>':'')+'</span></label>'}).join(''):'<div class="up-i muted">눈에 띄는 변화 없음</div>')+
           '</details>';

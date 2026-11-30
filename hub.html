@@ -177,7 +177,13 @@ function who(email){
   if(!L)return esc(email||'-');
   return '<b>별명 '+esc(L.nickname||'—')+'</b> · 실명 '+esc(L.real_name||'—')+' · 아이디 '+esc(L.account_id||'—')+' · '+esc(email);
 }
-const ctx={sb,esc,md,getDoc,listDocs,ago,loadLabels,who,go:(p)=>{location.hash='#/'+p}};
+/* 지금 버전(앱 가게)과 다음에 올릴 버전 번호. 다음 번호 = 가장 새 번호(검토 중 포함) + 1 */
+function verInfo(V){
+  const cur=V.find(v=>v.state==='live'&&v.code), top=Math.max(0,...V.map(v=>v.code||0));
+  const c=cur?cur.code+'번':'?번', n=top?(top+1)+'번':'?번';
+  return {cur:cur,c:c,n:n,label:'현재버전 '+c+'>업데이트버전 '+n+' 대기 목록'};
+}
+const ctx={verInfo,sb,esc,md,getDoc,listDocs,ago,loadLabels,who,go:(p)=>{location.hash='#/'+p}};
 
 const loading={};
 function loadScript(file){
@@ -220,6 +226,8 @@ async function route(){
     wrap.innerHTML='<p class="when">'+esc(WHEN[page]||WHEN[menu]||'')+'</p>'+tabs;
     const root=document.createElement('div');wrap.appendChild(root);
     view.innerHTML='';view.appendChild(wrap);
+    const up=wrap.querySelector('.tabs a[href="#/updates"]');
+    if(up) getDoc('updates',true).then(d=>{up.textContent=verInfo((d.body||{}).versions||[]).label}).catch(()=>{});
     const sel=wrap.querySelector('.tabs [aria-selected]');if(sel)sel.scrollIntoView({block:'nearest',inline:'center'});
     await window.PAGES[page].render(root,ctx,page);
   }catch(e){
