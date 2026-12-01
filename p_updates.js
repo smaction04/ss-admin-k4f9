@@ -1,5 +1,5 @@
 /* 앱 버전: 아직 안 올림 → 검토 중 → 업데이트 대기 중 → 현재 버전 → 지난 버전을 한 줄씩 보고 "봤어요"를 표시한다.
-   내용 원본은 data/updates.json (sync_hub.py가 올림). 현재 버전 번호는 지금 값을 바로 읽는다. */
+   내용 원본은 data/updates.json (sync_hub.py가 올림). 현재 버전은 updates.json의 cur, 꼭 업데이트 설정은 지금 값을 바로 읽는다. */
 (function(){
   var KEY='ss_updates_seen', filter='wait', open={};
   // ponytail: "봤어요"는 이 기기에만 저장(localStorage). 폰·PC에서 함께 보려면 서버 저장 함수를 더한다.
@@ -7,13 +7,13 @@
   var ST={next:['아직 안 올림','warn'],review:['검토 중','warn'],wait:['업데이트 대기 중','warn'],cur:['현재 버전','good'],old:['지난 버전','']};
   window.PAGES.updates={render:async function(root,ctx){
     var esc=ctx.esc, doc=await ctx.getDoc('updates',true), d=doc.body||{}, V=d.versions||[], seen=load();
-    var min=await ctx.getMin();
-    function kind(v){if(v.state!=='live')return v.state;return min&&v.code>min?'wait':min&&v.code===min?'cur':'old'}
+    var min=await ctx.getMin(), cur=d.cur||0;
+    function kind(v){if(v.state!=='live')return v.state;return cur&&v.code>cur?'wait':cur&&v.code===cur?'cur':'old'}
     function id(v,it){return (v.code||'next')+'|'+it.t}
     function first(s){var x=V.filter(function(v){return v.state===s})[0];return x?(x.code?'v'+x.code:x.items.length+'가지'):'없음'}
     if(!Object.keys(open).length) V.forEach(function(v,i){if(kind(v)!=='old')open[v.code||'next']=true});
     function draw(){
-      var vi=ctx.verInfo(V,min), wait=V.filter(function(v){return v.state==='next'})[0];
+      var vi=ctx.verInfo(V,cur), wait=V.filter(function(v){return v.state==='next'})[0];
       var h='<style>'+
         '.up-v{margin-bottom:8px;padding:0}.up-v summary{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:12px 14px;cursor:pointer}'+
         '.up-v summary b{font-size:15px}.up-v summary .cnt{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink-soft)}'+
@@ -23,7 +23,7 @@
         '.up-i.on .tx{color:var(--ink-soft);text-decoration:line-through}'+
         '.up-fl{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}.up-fl button{border:1px solid var(--line);border-radius:99px;padding:5px 13px;font-size:12.5px;font-weight:600;background:var(--surface);color:var(--ink-soft)}.up-fl button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}'+
         '</style>'+
-        '<h1 class="pt">'+esc(vi.label)+'</h1><p class="sub">버전 상태를 마지막으로 확인한 때: '+esc(d.checked||'-')+' · "봤어요" 표시는 이 기기에만 남아요</p>'+
+        '<h1 class="pt">'+esc(vi.label)+'</h1><p class="sub">버전 상태를 마지막으로 확인한 때: '+esc(d.checked||'-')+(min?' · v'+min+'보다 낮은 앱은 꼭 업데이트해야 해요':'')+' · "봤어요" 표시는 이 기기에만 남아요</p>'+
         '<div class="grid g4">'+
           '<div class="tile"><b>현재 버전</b><span>'+vi.c+'</span></div>'+
           '<div class="tile"><b>업데이트 대기 중</b><span>'+vi.w+'</span></div>'+
