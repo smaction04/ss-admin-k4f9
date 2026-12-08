@@ -99,7 +99,7 @@ const V = Date.now();
 /* 메뉴 8개 = 관리자가 묻는 질문 순서. [주소, 이름, 아이콘, 묶음 머리글]
    여러 문서를 한 메뉴에 묶은 곳은 TABS 로 탭을 단다. 옛 주소(#/checklist 등)도 그 탭으로 그대로 열린다. */
 const MENU = [
-  ['ops','관제실','📊','오늘'],
+  ['ops','관제실','📊','오늘'],['collab','협업','🤝'],
   ['people','사람','👥','운영'],['money','돈·추첨경품','💹'],['content','앱 내용','📢'],
   ['launch','출시 준비','🚀','할 일'],
   ['records','진행 기록','📋','기록'],
@@ -117,6 +117,7 @@ const TABS = {
 };
 /* 화면 맨 위 한 줄: 언제 보는 곳인지 */
 const WHEN = {
+  collab:'선민·태욱이 같이 일할 때 — 누가 어느 화면을 하는 중인지 보고, 할 일마다 댓글로 이야기해요(30초마다 자동 갱신)',
   ops:'매일 한 번 — 오늘 가입·지급·잔액 숫자와 경보를 보는 곳',
   pnl:'월말·결산 때, 또는 돈 얘기가 나올 때 — 얼마 벌고 얼마 나갔는지(30초마다 자동 갱신)',
   notice:'앱 첫 화면 전광판과 설정의 공지 게시판에 보일 공지를 쓰고 고치고 지울 때',
@@ -143,7 +144,7 @@ const WHEN = {
   content:'앱에 보이는 글을 쓰고 고칠 때 — 업데이트 대기·추가예정 목록·공지·축하창',
   links:'바깥 사이트(플레이 콘솔·애드몹·서버 등)로 바로 갈 때'
 };
-const FILES = {pnl:'p_pnl.js',coupon:'p_coupon.js',auction:'p_auction.js',vendor:'p_vendor.js',notice:'p_notice.js',celebrate:'p_celebrate.js',feedback:'p_feedback.js',tester:'p_tester.js',roadmap:'p_roadmap.js',updates:'p_updates.js',checklist:'p_checklist.js',status:'p_docs.js',preflight:'p_docs.js',vendors:'p_vendors.js',todo:'p_docs.js',guide_intro:'p_docs.js',guide_plan:'p_docs.js',guide_screen:'p_docs.js',guide_gifti:'p_docs.js',guide_design:'p_docs.js',guide_collab:'p_docs.js',guide_alerts:'p_docs.js',guide_count:'p_docs.js',design:'p_html.js',links:'p_links.js'};
+const FILES = {collab:'p_collab.js',pnl:'p_pnl.js',coupon:'p_coupon.js',auction:'p_auction.js',vendor:'p_vendor.js',notice:'p_notice.js',celebrate:'p_celebrate.js',feedback:'p_feedback.js',tester:'p_tester.js',roadmap:'p_roadmap.js',updates:'p_updates.js',checklist:'p_checklist.js',status:'p_docs.js',preflight:'p_docs.js',vendors:'p_vendors.js',todo:'p_docs.js',guide_intro:'p_docs.js',guide_plan:'p_docs.js',guide_screen:'p_docs.js',guide_gifti:'p_docs.js',guide_design:'p_docs.js',guide_collab:'p_docs.js',guide_alerts:'p_docs.js',guide_count:'p_docs.js',design:'p_html.js',links:'p_links.js'};
 window.PAGES = {};
 const view = document.getElementById('view');
 const docCache = {};
@@ -241,7 +242,7 @@ async function route(){
 }
 /* 실시간 새로 고침: 화면을 숨겨서 새로 그린 뒤 한 번에 바꿔 끼운다(깜빡임·스크롤 튐 없음).
    스스로 30초마다 새로 부르는 메뉴(OWN)와 글 쓰는 메뉴(EDIT)는 건드리지 않는다. */
-const OWN={auction:1,coupon:1,feedback:1,pnl:1,tester:1},EDIT={notice:1,celebrate:1};
+const OWN={collab:1,auction:1,coupon:1,feedback:1,pnl:1,tester:1},EDIT={notice:1,celebrate:1};
 let stamps='',lastHome=0,busy=false;
 async function quiet(){
   const cur=(location.hash.replace(/^#\/?/,'')||'ops').split('?')[0];
