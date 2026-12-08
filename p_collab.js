@@ -1,5 +1,5 @@
 /* 협업: 선민·태욱이 같이 보는 할 일 판(2026-12-08). 화면을 반으로 나눠 왼쪽 선민·오른쪽 태욱.
-   맨 위 "서로 확인": 한 사람이 "확인 요청"으로 올린 일을 다른 사람이 통과(→끝) 또는 다시 고쳐 줘(→하는 중).
+   일이 끝났거나 확인이 끝나면 누구든 "완료"를 눌러 끝 칸으로 보낸다(누가·언제 완료했는지 남음). "다시 열기"로 되돌린다(db/0134).
    같은 화면을 다른 사람이 이미 "하는 중"이면 저장 전에 경고. 서버 함수 admin_collab_*(db/0132·0133).
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
 (function(){
@@ -8,7 +8,6 @@
   window.PAGES.collab={render:async function(root,ctx){
     var esc=ctx.esc,sb=ctx.sb,list=[],me=null,timer=null,busy=false;
     function dt(s){return s?new Date(s).toLocaleString('ko-KR',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):''}
-    function other(n){return n==='선민'?'태욱':'선민'}
     function same(a,b){return a&&b&&a.trim().toLowerCase()===b.trim().toLowerCase()}
     function clash(id,screen,owner,status){
       if(status!=='doing'||!(screen||'').trim())return null;
@@ -33,26 +32,12 @@
       return '<div class="card cb p-'+(t.owner==='태욱'?'t':'s')+'" data-id="'+t.id+'">'+
         '<div><b class="cb-title">'+esc(t.title)+'</b>'+(t.screen?' <span class="chip">화면 '+esc(t.screen)+'</span>':'')+
         (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 하는 중</span>':'')+
-        (done?' <span class="chip good">끝'+(t.checked_by?' · '+esc(t.checked_by)+' 확인':'')+'</span>':'')+'</div>'+
+        (done?' <span class="chip good">완료'+(t.checked_by?' · '+esc(t.checked_by)+' · '+esc(dt(t.checked_at)):'')+'</span>':'')+'</div>'+
         '<div class="muted sm">'+esc(dt(t.updated_at))+' 바뀜</div>'+
         '<div class="cb-row">'+(done?'':'<label class="sm muted">상태 <select data-k="status">'+stOpts(t.status)+'</select></label>')+
         '<label class="sm muted">담당 <select data-k="owner">'+opts(PEOPLE,t.owner)+'</select></label>'+
-        '<button class="btn" data-a="del">지우기</button></div>'+comments(t)+
+        (done?'<button class="btn" data-a="reopen">다시 열기</button>':'<button class="btn primary" data-a="done">완료</button>')+'<button class="btn" data-a="del">지우기</button></div>'+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
-    }
-    function reviewHalf(checker){
-      var g=list.filter(function(t){return t.status==='review'&&t.owner===other(checker)});
-      var mine=me===checker;
-      var h='<div class="rv-half p-'+(checker==='태욱'?'t':'s')+'"><div class="rv-h">'+esc(checker)+'이 확인할 것 <span class="muted sm">('+esc(other(checker))+'이 올린 확인 요청 '+g.length+'건)</span></div>';
-      if(!g.length)h+='<div class="muted sm">없어요</div>';
-      g.forEach(function(t){
-        h+='<div class="rv-item" data-id="'+t.id+'"><b>'+esc(t.title)+'</b>'+(t.screen?' <span class="chip">화면 '+esc(t.screen)+'</span>':'')+
-          '<div class="muted sm">'+esc(dt(t.updated_at))+' 요청</div>'+
-          (mine?'<div class="cb-row"><input data-k="note" maxlength="500" placeholder="한마디 (고칠 곳 등, 안 써도 돼요)" style="flex:1;min-width:160px">'+
-            '<button class="btn primary" data-a="ok">통과</button><button class="btn" data-a="no">다시 고쳐 줘</button></div>'
-            :'<div class="muted sm">'+esc(checker)+' 님이 확인할 차례예요</div>')+'</div>';
-      });
-      return h+'</div>';
     }
     function column(name){
       var mine=list.filter(function(t){return t.owner===name}),h='<div class="col p-'+(name==='태욱'?'t':'s')+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+'</div>';
@@ -61,18 +46,18 @@
         h+='<div class="grp-c"><div class="grp-h"><span class="chip '+s[2]+'">'+s[1]+'</span> '+g.length+'건</div>'+(g.length?g.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div>';
       });
       var d=mine.filter(function(t){return t.status==='done'});
-      return h+'<details class="grp-c"><summary><span class="chip good">끝</span> '+d.length+'건</summary>'+d.map(card).join('')+'</details></div>';
+      return h+'<details class="grp-c"><summary><span class="chip good">완료</span> '+d.length+'건</summary>'+d.map(card).join('')+'</details></div>';
     }
     function draw(){
       var keep=(root.querySelector('#cl_new_owner')||{}).value||me||'선민';
-      var h='<div class="card"><b>새 할 일</b><div class="muted sm">다 하면 상태를 "확인 요청"으로 바꿔 주세요. 그러면 상대가 위의 "서로 확인"에서 통과시켜요.'+
-        (me?' · 지금 '+esc(me)+' 님으로 들어와 있어요':' · 이 계정은 이름표가 없어 "서로 확인" 단추를 못 눌러요')+'</div>'+
+      var h='<div class="card"><b>새 할 일</b><div class="muted sm">작업이 끝났거나 확인이 끝나면 그 할 일의 "완료"를 눌러 주세요. 끝 칸으로 가고 누가 언제 완료했는지 남아요.'+
+        (me?' · 지금 '+esc(me)+' 님으로 들어와 있어요':'')+'</div>'+
         '<input id="cl_new_title" maxlength="300" placeholder="무엇을 (예: 홈 화면 버튼 간격 맞추기)">'+
         '<div class="cb-row"><input id="cl_new_screen" maxlength="80" placeholder="어느 화면 (예: 홈)" style="flex:1">'+
         '<label class="sm muted">담당 <select id="cl_new_owner">'+opts(PEOPLE,keep)+'</select></label>'+
         '<label class="sm muted">상태 <select id="cl_new_status">'+stOpts('todo')+'</select></label>'+
         '<button class="btn primary" id="cl_add">추가</button></div></div>'+
-        '<div class="card rv"><b>서로 확인</b><div class="rv-grid">'+reviewHalf('선민')+reviewHalf('태욱')+'</div></div>'+
+        
         '<div class="cols">'+column('선민')+column('태욱')+'</div>';
       root.querySelector('#cl').innerHTML=h;
       bind();
@@ -87,16 +72,6 @@
         b.disabled=false;
         if(ok){ti.value='';box.querySelector('#cl_new_screen').value='';load()}
       };
-      box.querySelectorAll('.rv-item').forEach(function(el){
-        el.querySelectorAll('[data-a=ok],[data-a=no]').forEach(function(b){
-          b.onclick=async function(){
-            b.disabled=true;
-            var r=await sb.rpc('admin_collab_review',{p_id:Number(el.dataset.id),p_ok:b.dataset.a==='ok',p_note:el.querySelector('[data-k=note]').value});
-            if(r.error){alert('저장하지 못했어요: '+r.error.message);b.disabled=false;return}
-            load();
-          };
-        });
-      });
       box.querySelectorAll('.cb').forEach(function(el){
         var t=list.find(function(x){return x.id===Number(el.dataset.id)});
         el.querySelectorAll('select[data-k]').forEach(function(s){
@@ -106,6 +81,13 @@
             load();
           };
         });
+        var dn=el.querySelector('[data-a=done],[data-a=reopen]');
+        dn.onclick=async function(){
+          dn.disabled=true;
+          var r=await sb.rpc('admin_collab_done',{p_id:t.id,p_done:dn.dataset.a==='done'});
+          if(r.error){alert('저장하지 못했어요: '+r.error.message);dn.disabled=false;return}
+          load();
+        };
         el.querySelector('[data-a=del]').onclick=async function(){
           if(!confirm('"'+t.title+'" 할 일과 댓글을 지울까요?'))return;
           var r=await sb.rpc('admin_collab_delete',{p_id:t.id});
@@ -143,10 +125,8 @@
       '#cl .cb-row textarea{flex:1;min-width:140px;resize:vertical}#cl .grp-c{margin-top:14px}#cl .grp-h,#cl summary{font-weight:700;margin-bottom:8px}#cl summary{cursor:pointer}'+
       '#cl .cb{margin-bottom:8px;border-left:4px solid var(--pc)}#cl .cb-title{font-size:14.5px}#cl .cm{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}#cl .cm-b{white-space:pre-wrap;margin-top:2px}'+
       '#cl .p-s{--pc:var(--ps)}#cl .p-t{--pc:var(--pt)}'+
-      '#cl .rv{margin-top:12px}#cl .rv-grid,#cl .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}#cl .rv-grid{margin-top:8px}'+
-      '#cl .rv-half{border:1px solid var(--line);border-top:3px solid var(--pc);border-radius:10px;padding:10px 12px}#cl .rv-h,#cl .col-h{font-weight:800;color:var(--pc);margin-bottom:6px}'+
-      '#cl .rv-item{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}#cl .cols{margin-top:16px}#cl .col-h{font-size:16px;border-bottom:3px solid var(--pc);padding-bottom:6px}'+
-      '@media (max-width:760px){#cl .rv-grid,#cl .cols{grid-template-columns:1fr}}';
+      '#cl .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}#cl .col-h{font-weight:800;color:var(--pc);margin-bottom:6px}#cl .col-h{font-size:16px;border-bottom:3px solid var(--pc);padding-bottom:6px}'+
+      '@media (max-width:760px){#cl .cols{grid-template-columns:1fr}}';
     root.appendChild(st);
     await load(true);
     timer=setInterval(function(){
