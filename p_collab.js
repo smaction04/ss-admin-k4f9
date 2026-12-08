@@ -1,18 +1,21 @@
 /* 협업: 선민·태욱이 같이 보는 할 일 판(2026-12-08). 화면을 반으로 나눠 왼쪽 선민·오른쪽 태욱.
-   칸은 주제(screen)·내용(title)·변경 카테고리(kind) 3개(db/0137). 할 일은 변경 카테고리(수정·변경·추가·신규)로 나눈다(db/0136). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
-   지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
+   칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
+   지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 앱 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
 (function(){
   var KINDS=['수정','변경','추가','신규'];
+  var AREAS=[['홈','home'],['룰렛','roulette'],['지역 대항전','region'],['캐시함','cash'],['출석','attend'],['꾸미기','dress'],['친구','friends'],['설정','settings'],['시작 화면','start'],['알림·팝업','notice'],['기타','']];
+  function thumb(n){var a=AREAS.find(function(x){return x[0]===n});return a&&a[1]?'thumbs/'+a[1]+'.jpg':''}
   window.PAGES.collab={render:async function(root,ctx){
-    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,timer=null,busy=false,newKind='수정';
+    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,timer=null,busy=false,newKind='수정',newArea='';
     function dt(s){return s?new Date(s).toLocaleString('ko-KR',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):''}
     function same(a,b){return a&&b&&a.trim().toLowerCase()===b.trim().toLowerCase()}
     function clash(id,screen,owner){
       if(!(screen||'').trim())return null;
       return list.find(function(x){return x.id!==id&&x.status!=='done'&&same(x.screen,screen)&&x.owner!==owner})||null;
     }
-    function kindBtns(cur){return '<div class="seg" role="group" aria-label="변경 카테고리">'+KINDS.map(function(k){return '<button type="button" class="sg'+(k===cur?' on':'')+'" aria-pressed="'+(k===cur)+'" data-kind="'+k+'">'+k+'</button>'}).join('')+'</div>'}
+    function kindBtns(cur){return '<div class="seg" role="group" aria-label="일 종류">'+KINDS.map(function(k){return '<button type="button" class="sg'+(k===cur?' on':'')+'" aria-pressed="'+(k===cur)+'" data-kind="'+k+'">'+k+'</button>'}).join('')+'</div>'}
+    function areaTiles(cur){return '<div class="ar" role="group" aria-label="변경 카테고리">'+AREAS.map(function(a){var on=a[0]===cur;return '<button type="button" class="at'+(on?' on':'')+'" aria-pressed="'+on+'" data-area="'+a[0]+'">'+(a[1]?'<img src="thumbs/'+a[1]+'.jpg" alt="" loading="lazy">':'<span class="at-none">…</span>')+'<span>'+a[0]+'</span></button>'}).join('')+'</div>'}
     function comments(t){
       return (t.comments||[]).map(function(m){
         return '<div class="cm"><span class="muted sm">'+esc(m.author_name||String(m.author||'').split('@')[0])+' · '+esc(dt(m.created_at))+'</span><div class="cm-b">'+ctx.md(m.body)+'</div></div>';
@@ -22,9 +25,9 @@
       var done=t.status==='done',c=done?null:clash(t.id,t.screen,t.owner);
       return '<div class="card cb p-'+(t.owner==='태욱'?'t':'s')+(done?' is-done':'')+'" data-id="'+t.id+'">'+
         '<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button>'+
-        '<label class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span><b class="cb-title">'+esc(t.screen||'(주제 없음)')+'</b>'+
-        (done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
-        (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 주제 작업 중</span>':'')+'<span class="cb-body">'+esc(t.title)+'</span></span></label>'+
+        '<label class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span>'+(thumb(t.screen)?'<img class="cb-th" src="'+thumb(t.screen)+'" alt="">':'')+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
+        (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
+        (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></label>'+
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+'</div>'+
         (done?'':'<div class="cb-row">'+kindBtns(t.kind||'수정')+'</div>')+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
@@ -40,32 +43,38 @@
     }
     function draw(){
       var h='<div class="card"><b>새 할 일</b><div class="muted sm">끝나면 할 일 왼쪽 네모 칸에 체크하면 완료돼요. 누가 언제 완료했는지 남아요.</div>'+
-        '<label class="fl">주제<input id="cl_new_screen" maxlength="80" placeholder="예: 홈 화면"></label>'+
-        '<label class="fl">내용<textarea id="cl_new_title" rows="3" maxlength="2000" placeholder="예: 버튼 간격이 좁아서 넓히기"></textarea></label>'+
-        '<div class="fl">변경 카테고리</div><div class="cb-row" id="cl_new_kind" style="margin-top:4px">'+kindBtns(newKind)+'<span class="muted sm">담당: '+esc(me||'이 계정')+'</span>'+
+        '<label class="fl">주제<input id="cl_new_topic" maxlength="120" placeholder="예: 버튼 간격 넓히기"></label>'+
+        '<label class="fl">내용<textarea id="cl_new_title" rows="3" maxlength="2000" placeholder="예: 홈 아래쪽 버튼 두 개가 붙어 있어서 손가락으로 누르기 어려움"></textarea></label>'+
+        '<div class="fl">변경 카테고리 <span class="muted sm">(앱의 어느 화면인지)</span></div><div id="cl_new_area">'+areaTiles(newArea)+'</div>'+
+        '<div class="fl">일 종류</div><div class="cb-row" id="cl_new_kind" style="margin-top:4px">'+kindBtns(newKind)+'<span class="muted sm">담당: '+esc(me||'이 계정')+'</span>'+
         '<button class="btn primary" id="cl_add" style="margin-left:auto">추가</button></div></div>'+
         '<div class="cols">'+column('선민')+column('태욱')+'</div>';
       root.querySelector('#cl').innerHTML=h;
       bind();
     }
-    async function save(id,title,screen,kind,owner){
+    async function save(id,topic,title,screen,kind,owner){
       var c=clash(id,screen,owner);
-      if(c&&!confirm('"'+c.screen+'" 주제는 '+c.owner+' 님이 아직 작업 중이에요 ("'+c.title+'").\n겹칠 수 있어요. 그래도 저장할까요?'))return false;
-      var r=await sb.rpc('admin_collab_save',{p_id:id,p_title:title,p_screen:screen,p_kind:kind});
+      if(c&&!confirm('"'+c.screen+'" 화면은 '+c.owner+' 님이 아직 작업 중이에요 ("'+c.topic+'").\n겹칠 수 있어요. 그래도 저장할까요?'))return false;
+      var r=await sb.rpc('admin_collab_save',{p_id:id,p_topic:topic,p_title:title,p_screen:screen,p_kind:kind});
       if(r.error){alert('저장하지 못했어요: '+r.error.message);return false}
       return true;
     }
     function bind(){
       var box=root.querySelector('#cl');
       box.querySelector('#cl_add').onclick=async function(){
-        var b=this,ti=box.querySelector('#cl_new_title'),t=ti.value.trim(),sc=box.querySelector('#cl_new_screen');
-        if(!sc.value.trim()){sc.focus();return}
-        if(!t){ti.focus();return}
+        var b=this,ti=box.querySelector('#cl_new_title'),tp=box.querySelector('#cl_new_topic');
+        if(!tp.value.trim()){tp.focus();return}
         b.disabled=true;
-        var ok=await save(null,t,box.querySelector('#cl_new_screen').value,newKind,me);
+        var ok=await save(null,tp.value,ti.value,newArea,newKind,me);
         b.disabled=false;
-        if(ok){ti.value='';box.querySelector('#cl_new_screen').value='';load()}
+        if(ok){ti.value='';tp.value='';newArea='';load()}
       };
+      box.querySelectorAll('#cl_new_area [data-area]').forEach(function(b){
+        b.onclick=function(){
+          newArea=newArea===b.dataset.area?'':b.dataset.area;
+          box.querySelectorAll('#cl_new_area [data-area]').forEach(function(x){var on=x.dataset.area===newArea;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
+        };
+      });
       box.querySelectorAll('#cl_new_kind [data-kind]').forEach(function(b){
         b.onclick=function(){
           newKind=b.dataset.kind;
@@ -78,7 +87,7 @@
           b.onclick=async function(){
             if(b.dataset.kind===t.kind)return;
             b.disabled=true;
-            var r=await sb.rpc('admin_collab_save',{p_id:t.id,p_title:t.title,p_screen:t.screen,p_kind:b.dataset.kind});
+            var r=await sb.rpc('admin_collab_save',{p_id:t.id,p_topic:t.topic||'(주제 없음)',p_title:t.title,p_screen:t.screen,p_kind:b.dataset.kind});
             if(r.error)alert('저장하지 못했어요: '+r.error.message);
             load();
           };
@@ -123,7 +132,9 @@
     var st=document.createElement('style');
     st.textContent='#cl{--ps:var(--accent);--pt:#C2410C}@media (prefers-color-scheme:dark){#cl{--pt:#FB923C}}'+
       '#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
-      '#cl #cl_new_title,#cl #cl_new_screen{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
+      '#cl .ar{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#cl .at{display:flex;flex-direction:column;align-items:center;gap:3px;width:68px;padding:5px 3px;background:var(--surface-2);color:var(--ink);border:2px solid transparent;border-radius:10px;font:inherit;font-size:11.5px;cursor:pointer}#cl .at img,#cl .at-none{width:40px;height:64px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--line);background:var(--surface)}#cl .at-none{display:flex;align-items:center;justify-content:center;color:var(--muted,#888)}#cl .at.on{border-color:var(--accent);font-weight:700}#cl .at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}'+
+      '#cl .cb-th{float:left;width:30px;height:48px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line);margin:0 8px 2px 0}'+
+      '#cl #cl_new_title,#cl #cl_new_topic{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
       '#cl .cb-row textarea{flex:1;min-width:140px;resize:vertical}#cl .grp-c{margin-top:14px}#cl .grp-h,#cl summary{font-weight:700;margin-bottom:8px}#cl summary{cursor:pointer}'+
       '#cl .cb{position:relative;margin-bottom:8px;border-left:4px solid var(--pc);padding-right:40px}#cl .cb-title{font-size:14.5px}#cl .cm{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}#cl .cm-b{white-space:pre-wrap;margin-top:2px}'+
       '#cl .x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted,#888);font-size:20px;line-height:1;cursor:pointer}#cl .x:hover{background:var(--surface-2);color:var(--ink)}'+
