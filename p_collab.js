@@ -1,5 +1,5 @@
 /* 협업: 선민·태욱이 같이 보는 할 일 판(2026-12-08). 화면을 반으로 나눠 왼쪽 선민·오른쪽 태욱.
-   할 일은 일 종류(수정·변경·추가·신규)로 나눈다(db/0136). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
+   칸은 주제(screen)·내용(title)·변경 카테고리(kind) 3개(db/0137). 할 일은 변경 카테고리(수정·변경·추가·신규)로 나눈다(db/0136). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
    지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
 (function(){
@@ -12,7 +12,7 @@
       if(!(screen||'').trim())return null;
       return list.find(function(x){return x.id!==id&&x.status!=='done'&&same(x.screen,screen)&&x.owner!==owner})||null;
     }
-    function kindBtns(cur){return '<div class="seg" role="group" aria-label="일 종류">'+KINDS.map(function(k){return '<button type="button" class="sg'+(k===cur?' on':'')+'" aria-pressed="'+(k===cur)+'" data-kind="'+k+'">'+k+'</button>'}).join('')+'</div>'}
+    function kindBtns(cur){return '<div class="seg" role="group" aria-label="변경 카테고리">'+KINDS.map(function(k){return '<button type="button" class="sg'+(k===cur?' on':'')+'" aria-pressed="'+(k===cur)+'" data-kind="'+k+'">'+k+'</button>'}).join('')+'</div>'}
     function comments(t){
       return (t.comments||[]).map(function(m){
         return '<div class="cm"><span class="muted sm">'+esc(m.author_name||String(m.author||'').split('@')[0])+' · '+esc(dt(m.created_at))+'</span><div class="cm-b">'+ctx.md(m.body)+'</div></div>';
@@ -22,9 +22,9 @@
       var done=t.status==='done',c=done?null:clash(t.id,t.screen,t.owner);
       return '<div class="card cb p-'+(t.owner==='태욱'?'t':'s')+(done?' is-done':'')+'" data-id="'+t.id+'">'+
         '<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button>'+
-        '<label class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span><b class="cb-title">'+esc(t.title)+'</b>'+
-        (done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+(t.screen?' <span class="chip">화면 '+esc(t.screen)+'</span>':'')+
-        (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+'</span></label>'+
+        '<label class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span><b class="cb-title">'+esc(t.screen||'(주제 없음)')+'</b>'+
+        (done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
+        (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 주제 작업 중</span>':'')+'<span class="cb-body">'+esc(t.title)+'</span></span></label>'+
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+'</div>'+
         (done?'':'<div class="cb-row">'+kindBtns(t.kind||'수정')+'</div>')+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
@@ -40,9 +40,9 @@
     }
     function draw(){
       var h='<div class="card"><b>새 할 일</b><div class="muted sm">끝나면 할 일 왼쪽 네모 칸에 체크하면 완료돼요. 누가 언제 완료했는지 남아요.</div>'+
-        '<input id="cl_new_title" maxlength="300" placeholder="무엇을 (예: 홈 화면 버튼 간격 맞추기)">'+
-        '<input id="cl_new_screen" maxlength="80" placeholder="어느 화면 (예: 홈)">'+
-        '<div class="cb-row" id="cl_new_kind">'+kindBtns(newKind)+'<span class="muted sm">담당: '+esc(me||'이 계정')+'</span>'+
+        '<label class="fl">주제<input id="cl_new_screen" maxlength="80" placeholder="예: 홈 화면"></label>'+
+        '<label class="fl">내용<textarea id="cl_new_title" rows="3" maxlength="2000" placeholder="예: 버튼 간격이 좁아서 넓히기"></textarea></label>'+
+        '<div class="fl">변경 카테고리</div><div class="cb-row" id="cl_new_kind" style="margin-top:4px">'+kindBtns(newKind)+'<span class="muted sm">담당: '+esc(me||'이 계정')+'</span>'+
         '<button class="btn primary" id="cl_add" style="margin-left:auto">추가</button></div></div>'+
         '<div class="cols">'+column('선민')+column('태욱')+'</div>';
       root.querySelector('#cl').innerHTML=h;
@@ -50,7 +50,7 @@
     }
     async function save(id,title,screen,kind,owner){
       var c=clash(id,screen,owner);
-      if(c&&!confirm('"'+c.screen+'" 화면은 '+c.owner+' 님이 아직 작업 중이에요 ("'+c.title+'").\n겹칠 수 있어요. 그래도 저장할까요?'))return false;
+      if(c&&!confirm('"'+c.screen+'" 주제는 '+c.owner+' 님이 아직 작업 중이에요 ("'+c.title+'").\n겹칠 수 있어요. 그래도 저장할까요?'))return false;
       var r=await sb.rpc('admin_collab_save',{p_id:id,p_title:title,p_screen:screen,p_kind:kind});
       if(r.error){alert('저장하지 못했어요: '+r.error.message);return false}
       return true;
@@ -58,7 +58,8 @@
     function bind(){
       var box=root.querySelector('#cl');
       box.querySelector('#cl_add').onclick=async function(){
-        var b=this,ti=box.querySelector('#cl_new_title'),t=ti.value.trim();
+        var b=this,ti=box.querySelector('#cl_new_title'),t=ti.value.trim(),sc=box.querySelector('#cl_new_screen');
+        if(!sc.value.trim()){sc.focus();return}
         if(!t){ti.focus();return}
         b.disabled=true;
         var ok=await save(null,t,box.querySelector('#cl_new_screen').value,newKind,me);
@@ -122,7 +123,7 @@
     var st=document.createElement('style');
     st.textContent='#cl{--ps:var(--accent);--pt:#C2410C}@media (prefers-color-scheme:dark){#cl{--pt:#FB923C}}'+
       '#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
-      '#cl #cl_new_title,#cl #cl_new_screen{width:100%;box-sizing:border-box;margin-top:8px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
+      '#cl #cl_new_title,#cl #cl_new_screen{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
       '#cl .cb-row textarea{flex:1;min-width:140px;resize:vertical}#cl .grp-c{margin-top:14px}#cl .grp-h,#cl summary{font-weight:700;margin-bottom:8px}#cl summary{cursor:pointer}'+
       '#cl .cb{position:relative;margin-bottom:8px;border-left:4px solid var(--pc);padding-right:40px}#cl .cb-title{font-size:14.5px}#cl .cm{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}#cl .cm-b{white-space:pre-wrap;margin-top:2px}'+
       '#cl .x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted,#888);font-size:20px;line-height:1;cursor:pointer}#cl .x:hover{background:var(--surface-2);color:var(--ink)}'+
