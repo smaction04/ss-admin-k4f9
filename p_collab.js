@@ -1,5 +1,5 @@
 /* 협업: 선민·태욱이 같이 보는 할 일 판(2026-12-08). 화면을 반으로 나눠 왼쪽 선민·오른쪽 태욱.
-   칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
+   전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드 안 두 칸, 누르면 크게. 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
    지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 앱 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
 (function(){
@@ -21,13 +21,28 @@
         return '<div class="cm"><span class="muted sm">'+esc(m.author_name||String(m.author||'').split('@')[0])+' · '+esc(dt(m.created_at))+'</span><div class="cm-b">'+ctx.md(m.body)+'</div></div>';
       }).join('');
     }
+    var urls={};
+    function shots(t){
+      if(!t.before_img&&!t.after_img)return '';
+      function one(k,lab){var p=t[k+'_img'];return '<figure class="sh">'+(p?'<img data-shot="'+esc(p)+'" alt="'+lab+' 화면" tabindex="0" role="button">':'<div class="sh-none">사진 없음</div>')+'<figcaption>'+lab+'</figcaption></figure>'}
+      return '<div class="shs">'+one('before','바뀌기 전')+one('after','바뀐 뒤')+'</div>';
+    }
+    async function fillShots(){
+      var els=[].slice.call(root.querySelectorAll('img[data-shot]'));
+      for(var i=0;i<els.length;i++){
+        var im=els[i],p=im.dataset.shot;
+        if(!urls[p]){var r=await sb.storage.from('collab-shots').createSignedUrl(p,3600);if(r.error){im.alt='사진을 못 불러왔어요';continue}urls[p]=r.data.signedUrl}
+        im.src=urls[p];
+        im.onclick=im.onkeydown=function(e){if(e.type==='keydown'&&e.key!=='Enter')return;var o=document.createElement('div');o.className='sh-big';o.innerHTML='<img src="'+this.src+'" alt="">';o.onclick=function(){o.remove()};root.appendChild(o)};
+      }
+    }
     function card(t){
       var done=t.status==='done',c=done?null:clash(t.id,t.screen,t.owner);
       return '<div class="card cb p-'+(t.owner==='태욱'?'t':'s')+(done?' is-done':'')+'" data-id="'+t.id+'">'+
         '<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button>'+
         '<label class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span>'+(thumb(t.screen)?'<img class="cb-th" src="'+thumb(t.screen)+'" alt="">':'')+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
-        (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></label>'+
+        (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></label>'+shots(t)+
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+'</div>'+
         (done?'':'<div class="cb-row">'+kindBtns(t.kind||'수정')+'</div>')+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
@@ -50,7 +65,7 @@
         '<button class="btn primary" id="cl_add" style="margin-left:auto">추가</button></div></div>'+
         '<div class="cols">'+column('선민')+column('태욱')+'</div>';
       root.querySelector('#cl').innerHTML=h;
-      bind();
+      bind();fillShots();
     }
     async function save(id,topic,title,screen,kind,owner){
       var c=clash(id,screen,owner);
@@ -133,7 +148,7 @@
     st.textContent='#cl{--ps:var(--accent);--pt:#C2410C}@media (prefers-color-scheme:dark){#cl{--pt:#FB923C}}'+
       '#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
       '#cl .ar{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#cl .at{display:flex;flex-direction:column;align-items:center;gap:3px;width:68px;padding:5px 3px;background:var(--surface-2);color:var(--ink);border:2px solid transparent;border-radius:10px;font:inherit;font-size:11.5px;cursor:pointer}#cl .at img,#cl .at-none{width:40px;height:64px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--line);background:var(--surface)}#cl .at-none{display:flex;align-items:center;justify-content:center;color:var(--muted,#888)}#cl .at.on{border-color:var(--accent);font-weight:700}#cl .at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}'+
-      '#cl .cb-th{float:left;width:30px;height:48px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line);margin:0 8px 2px 0}'+
+      '#cl .cb-th{float:left;width:56px;height:90px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line);margin:0 8px 2px 0}'+
       '#cl #cl_new_title,#cl #cl_new_topic{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
       '#cl .cb-row textarea{flex:1;min-width:140px;resize:vertical}#cl .grp-c{margin-top:14px}#cl .grp-h,#cl summary{font-weight:700;margin-bottom:8px}#cl summary{cursor:pointer}'+
       '#cl .cb{position:relative;margin-bottom:8px;border-left:4px solid var(--pc);padding-right:40px}#cl .cb-title{font-size:14.5px}#cl .cm{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}#cl .cm-b{white-space:pre-wrap;margin-top:2px}'+
@@ -141,6 +156,8 @@
       '#cl .ck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}#cl .ck input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--pc);cursor:pointer}'+
       '#cl .is-done .cb-title{text-decoration:line-through;opacity:.65}'+
       '#cl .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}#cl .sg{background:var(--surface-2);color:var(--ink);border:0;border-right:1px solid var(--line);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}#cl .sg:last-child{border-right:0}#cl .sg.on{background:var(--pc,var(--accent));color:#fff;font-weight:700}#cl .sg:focus-visible,#cl .x:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}'+
+      '#cl .shs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#cl .sh{margin:0;text-align:center}#cl .sh img,#cl .sh-none{width:100%;max-height:420px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);cursor:zoom-in}#cl .sh-none{display:flex;align-items:center;justify-content:center;height:120px;color:var(--muted,#888);font-size:12px;cursor:default}#cl .sh figcaption{font-size:12px;font-weight:700;margin-top:4px}#cl .sh img:focus-visible{outline:2px solid var(--accent);outline-offset:2px}'+
+      '#cl .sh-big{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:99;cursor:zoom-out}#cl .sh-big img{max-width:94vw;max-height:94vh;border-radius:8px}'+
       '#cl .p-s{--pc:var(--ps)}#cl .p-t{--pc:var(--pt)}'+
       '#cl .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}#cl .col-h{font-weight:800;color:var(--pc);margin-bottom:6px;font-size:16px;border-bottom:3px solid var(--pc);padding-bottom:6px}'+
       '@media (max-width:760px){#cl .cols{grid-template-columns:1fr}}';
