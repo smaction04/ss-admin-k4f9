@@ -22,7 +22,7 @@
     }
     function kindBtns(cur){return '<div class="seg" role="group" aria-label="일 종류">'+KINDS.map(function(k){return '<button type="button" class="sg'+(k===cur?' on':'')+'" aria-pressed="'+(k===cur)+'" data-kind="'+k+'" title="'+k+': '+KIND_MEAN[k]+'">'+k+'</button>'}).join('')+'</div>'}
     // 카드의 일 종류 = 고른 것 하나만 보이는 내림 목록(2026-12-10 사용자 지시)
-    function kindSel(cur){return '<select class="ksel" data-a="kind" aria-label="일 종류" title="'+cur+': '+KIND_MEAN[cur]+'">'+KINDS.map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+k+'</option>'}).join('')+'</select>'}
+    function kindSel(cur){if(KINDS.indexOf(cur)<0)cur='수정';return '<select class="ksel" data-a="kind" aria-label="일 종류" title="'+cur+': '+KIND_MEAN[cur]+'">'+KINDS.map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+k+'</option>'}).join('')+'</select>'}
     function areaTiles(cur){return '<div class="ar" role="group" aria-label="변경 카테고리">'+AREAS.map(function(a){var on=a[0]===cur;return '<button type="button" class="at'+(on?' on':'')+'" aria-pressed="'+on+'" data-area="'+a[0]+'">'+(a[1]?'<img src="thumbs/'+a[1]+'.jpg" alt="" loading="lazy">':'<span class="at-none">…</span>')+'<span>'+a[0]+'</span></button>'}).join('')+'</div>'}
     function comments(t){
       return (t.comments||[]).map(function(m){
