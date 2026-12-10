@@ -944,7 +944,7 @@ async function showMfa(){
   $('mfaEnroll').hidden = false;
   $('mfaEnroll').style.display = 'flex';
   $('mfaTitle').textContent = '폰 인증앱 등록 (처음 1번)';
-  $('mfaDesc').textContent = '폰에 구글 OTP·삼성패스·MS Authenticator 같은 인증앱을 열고, QR을 스캔한 뒤 나오는 6자리 숫자를 입력해주세요.';
+  $('mfaDesc').textContent = '폰에 구글 OTP·삼성패스·MS Authenticator 같은 인증앱을 열고, QR을 스캔한 뒤 나오는 6자리 숫자를 입력해주세요. 이 화면을 새로 열 때마다 QR이 바뀌어요. 예전에 넣은 슬립세이브 항목은 인증앱에서 지우고, 지금 보이는 QR로 넣은 숫자만 쓰세요.';
 }
 
 async function submitMfa(){
