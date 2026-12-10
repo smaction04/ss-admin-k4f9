@@ -10,7 +10,7 @@
   var AREAS=[['홈','home'],['룰렛','roulette'],['지역 대항전','region'],['캐시함','cash'],['출석','attend'],['꾸미기','dress'],['친구','friends'],['설정','settings'],['시작 화면','start'],['알림·팝업','notice'],['기타','']];
   function thumb(n){var a=AREAS.find(function(x){return x[0]===n});return a&&a[1]?'thumbs/'+a[1]+'.jpg':''}
   window.PAGES.collab={render:async function(root,ctx){
-    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,people=[],isOwner=false,staff=null,timer=null,busy=false,onlyNext=false,addOpen=false,dRange='all',dFrom='',dTo='',newKind='수정',newArea='';
+    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,people=[],isOwner=false,staff=null,timer=null,busy=false,onlyNext=false,addOpen=false,builds=[],dRange='all',dFrom='',dTo='',newKind='수정',newArea='';
     var COLORS=['var(--accent)','var(--pt)','#0F766E','#7C3AED','#BE185D','#4D7C0F'];
     function pc(name){var i=people.indexOf(name);return COLORS[(i<0?people.length:i)%COLORS.length]}
     var JOIN=location.origin+location.pathname.replace(/[^/]*$/,'')+'app.html?join=';
@@ -111,7 +111,21 @@
     function nextBar(){
       var n=list.filter(function(t){return t.next_update}).length;
       return '<div class="cb-row nxbar"><button class="btn'+(onlyNext?'':' primary')+'" id="cl_all" aria-pressed="'+!onlyNext+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">업데이트 예정 목록 '+n+'건</button>'+
-        '<span class="muted sm">카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 모인 것으로 시험판을 만들어 먼저 확인해요.</span></div>';
+        '<span class="muted sm">카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 모인 것으로 시험판을 만들어 먼저 확인해요.</span></div>'+(onlyNext?buildBar(n):'');
+    }
+    // 적용하기 = 업데이트 예정 카드로 시험판(연습용 앱) 만들기. GitHub이 만들고(5~10분) 다 되면 내려받기 단추가 생김(db/0146, 서버 함수 collab-build)
+    var BST={queued:'준비 중',running:'만드는 중',done:'다 만듦',failed:'못 만듦'};
+    function buildBar(n){
+      var b=builds[0],act=b&&(b.status==='queued'||b.status==='running');
+      var h='<div class="card bld"><div class="cb-row"><button class="btn primary" id="cl_build"'+(act||!n?' disabled':'')+'>적용하기</button>'+
+        '<span class="muted sm">'+(n?'업데이트 예정 '+n+'건을 담은 시험판(연습용 앱)을 만들어요. 5~10분 걸려요.':'업데이트 예정 카드가 없어요.')+'</span></div>';
+      if(b){
+        h+='<div class="bld-st"><b>시험판 '+esc(String(b.id))+'</b> · '+esc(BST[b.status]||b.status)+' · '+esc(dt(b.created_at))+(b.requested_by?' · '+esc(b.requested_by)+'님':'')+
+          (b.message?'<div class="muted sm">'+esc(b.message)+'</div>':'')+
+          '<div class="cb-row">'+(b.status==='done'&&b.apk_path?'<button class="btn primary" id="cl_apk">폰에 받을 파일 내려받기</button>':'')+
+          (b.run_url&&/^https:\/\/github\.com\//.test(b.run_url)?'<a class="lnk" href="'+esc(b.run_url)+'" target="_blank" rel="noopener">만드는 과정 자세히 보기</a>':'')+'</div></div>';
+      }
+      return h+'</div>';
     }
     function staffCard(){
       if(!isOwner)return '';
@@ -171,6 +185,14 @@
       var ab=box.querySelector('#cl_addbox');ab.ontoggle=function(){addOpen=ab.open};
       box.querySelector('#cl_all').onclick=function(){onlyNext=false;draw()};
       box.querySelector('#cl_only_next').onclick=function(){onlyNext=true;draw()};
+      var bb=box.querySelector('#cl_build');if(bb)bb.onclick=async function(){
+        if(!confirm('업데이트 예정 카드를 담은 시험판을 만들까요?\n5~10분 뒤 이 자리에 내려받기 단추가 생겨요.'))return;
+        bb.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'request'}});
+        if(r.error){var m=r.error.message;try{m=(await r.error.context.json()).error||m}catch(e){}alert('시험판을 시작하지 못했어요: '+m)}
+        load(false)};
+      var ba=box.querySelector('#cl_apk');if(ba)ba.onclick=async function(){
+        var r=await sb.storage.from('test-builds').createSignedUrl(builds[0].apk_path,600,{download:true});
+        if(r.error){alert('내려받지 못했어요: '+r.error.message);return}location.href=r.data.signedUrl};
       box.querySelectorAll('[data-range]').forEach(function(b){b.onclick=function(){dRange=b.dataset.range;if(dRange==='pick'&&!dFrom&&!dTo){dFrom=ymd(Date.now()-6*864e5);dTo=ymd(Date.now())}draw()}});
       var df=box.querySelector('#cl_dfrom'),dto=box.querySelector('#cl_dto');
       if(df)df.onchange=function(){dFrom=df.value;draw()};
@@ -280,7 +302,7 @@
         if(show)box.innerHTML='<div class="muted">불러오는 중…</div>';
         var r=await sb.rpc('admin_collab_list');
         if(r.error)throw new Error(r.error.message);
-        me=(r.data&&r.data.me)||null;list=(r.data&&r.data.tasks)||[];
+        me=(r.data&&r.data.me)||null;list=(r.data&&r.data.tasks)||[];builds=(r.data&&r.data.builds)||[];
         people=((r.data&&r.data.people)||[]).slice();if(!people.length)people=['선민'];
         list.forEach(function(t){if(t.owner&&people.indexOf(t.owner)<0)people.push(t.owner)});
         var wasOwner=isOwner;isOwner=!!(r.data&&r.data.owner);draw();if(isOwner&&!wasOwner)loadStaff();
@@ -292,7 +314,7 @@
     root.innerHTML='<div id="cl"></div>';
     var st=document.createElement('style');
     st.textContent='#cl{--ps:var(--accent);--pt:#C2410C;--nx:#7C3AED}@media (prefers-color-scheme:dark){#cl{--pt:#FB923C}}'+
-      '#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
+      '#cl .bld{margin:8px 0;padding:12px 14px;border-left:3px solid var(--nx)}#cl .bld-st{margin-top:8px}#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
       '#cl .ar{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#cl .at{display:flex;flex-direction:column;align-items:center;gap:3px;width:68px;padding:5px 3px;background:var(--surface-2);color:var(--ink);border:2px solid transparent;border-radius:10px;font:inherit;font-size:11.5px;cursor:pointer}#cl .at img,#cl .at-none{width:40px;height:64px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--line);background:var(--surface)}#cl .at-none{display:flex;align-items:center;justify-content:center;color:var(--muted,#888)}#cl .at.on{border-color:var(--accent);font-weight:700}#cl .at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}'+
       '#cl .cb-th{float:left;width:56px;height:90px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line);margin:0 8px 2px 0}'+
       '#cl #cl_new_title,#cl #cl_new_topic{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
