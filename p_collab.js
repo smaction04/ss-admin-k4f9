@@ -60,7 +60,8 @@
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
         (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></div>'+
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
-        (t.work_note?'<div class="wn"><b>진행 기록</b>'+esc(t.work_note)+'</div>':'')+
+        // 진행 기록(work_note)은 화면에 안 보임(12/10 사용자 "굳이 남겨야돼?"): 태욱 작업 번호를 Claude가 찾는 용도로만 저장
+
         (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':'')+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
     }
