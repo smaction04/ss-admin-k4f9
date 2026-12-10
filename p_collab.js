@@ -1,4 +1,5 @@
-/* 협업: 선민·태욱이 같이 보는 할 일 판(2026-12-08). 화면을 반으로 나눠 왼쪽 선민·오른쪽 태욱.
+/* 협업: 같이 일하는 사람들이 보는 할 일 판(2026-12-08). 사람마다 칸 하나(첫 칸 대표 선민). 12/10부터 칸은 이름표(collab_people)+할 일 담당에서 만들고,
+   대표에게만 '직원 관리'(초대 번호 만들기·취소·빼기, db/0142)가 보인다. 직원은 app.html?join=번호 로 가입.
    전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드 안 두 칸, 누르면 크게. 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
    지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 앱 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
@@ -7,7 +8,10 @@
   var AREAS=[['홈','home'],['룰렛','roulette'],['지역 대항전','region'],['캐시함','cash'],['출석','attend'],['꾸미기','dress'],['친구','friends'],['설정','settings'],['시작 화면','start'],['알림·팝업','notice'],['기타','']];
   function thumb(n){var a=AREAS.find(function(x){return x[0]===n});return a&&a[1]?'thumbs/'+a[1]+'.jpg':''}
   window.PAGES.collab={render:async function(root,ctx){
-    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,timer=null,busy=false,newKind='수정',newArea='';
+    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,people=[],isOwner=false,staff=null,timer=null,busy=false,newKind='수정',newArea='';
+    var COLORS=['var(--accent)','var(--pt)','#0F766E','#7C3AED','#BE185D','#4D7C0F'];
+    function pc(name){var i=people.indexOf(name);return COLORS[(i<0?people.length:i)%COLORS.length]}
+    var JOIN=location.origin+location.pathname.replace(/[^/]*$/,'')+'app.html?join=';
     function dt(s){return s?new Date(s).toLocaleString('ko-KR',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):''}
     function same(a,b){return a&&b&&a.trim().toLowerCase()===b.trim().toLowerCase()}
     function clash(id,screen,owner){
@@ -38,7 +42,7 @@
     }
     function card(t){
       var done=t.status==='done',c=done?null:clash(t.id,t.screen,t.owner);
-      return '<div class="card cb p-'+(t.owner==='태욱'?'t':'s')+(done?' is-done':'')+'" data-id="'+t.id+'">'+
+      return '<div class="card cb'+(done?' is-done':'')+'" style="--pc:'+pc(t.owner)+'" data-id="'+t.id+'">'+
         '<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button>'+
         '<label class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span>'+(thumb(t.screen)?'<img class="cb-th" src="'+thumb(t.screen)+'" alt="">':'')+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
@@ -48,7 +52,7 @@
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
     }
     function column(name){
-      var mine=list.filter(function(t){return t.owner===name}),h='<div class="col p-'+(name==='태욱'?'t':'s')+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+'</div>';
+      var mine=list.filter(function(t){return t.owner===name}),h='<div class="col" style="--pc:'+pc(name)+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+'</div>';
       KINDS.forEach(function(k){
         var g=mine.filter(function(t){return t.status!=='done'&&(t.kind||'수정')===k});
         h+='<div class="grp-c"><div class="grp-h"><span class="chip">'+k+'</span> '+g.length+'건</div>'+(g.length?g.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div>';
@@ -63,9 +67,54 @@
         '<div class="fl">변경 카테고리 <span class="muted sm">(앱의 어느 화면인지)</span></div><div id="cl_new_area">'+areaTiles(newArea)+'</div>'+
         '<div class="fl">일 종류</div><div class="cb-row" id="cl_new_kind" style="margin-top:4px">'+kindBtns(newKind)+'<span class="muted sm">담당: '+esc(me||'이 계정')+'</span>'+
         '<button class="btn primary" id="cl_add" style="margin-left:auto">추가</button></div></div>'+
-        '<div class="cols">'+column('선민')+column('태욱')+'</div>';
+        '<div class="cols">'+people.map(column).join('')+'</div>'+staffCard();
       root.querySelector('#cl').innerHTML=h;
       bind();fillShots();
+    }
+    function staffCard(){
+      if(!isOwner)return '';
+      var h='<details class="card" id="cl_staff" style="margin-top:16px"'+(staff&&staff.open?' open':'')+'><summary><b>직원 관리</b> <span class="muted sm">(대표만 보여요)</span></summary>'+
+        '<div class="muted sm" style="margin-top:6px">새 직원 이름을 넣고 초대 번호를 만들면 가입 주소가 나와요. 그 주소를 직원에게 보내면, 직원이 자기 메일로 가입하고 폰 인증앱을 등록해요. 번호는 7일 동안 한 번만 쓸 수 있어요. 직원은 대표와 같은 관리센터 전체를 봐요.</div>'+
+        '<div class="cb-row"><input id="cl_st_name" maxlength="20" placeholder="직원 이름 (예: 태욱)" style="flex:1;min-width:140px"><button class="btn primary" id="cl_st_make">초대 번호 만들기</button></div>';
+      if(staff&&staff.made)h+='<div class="card" style="margin-top:8px"><b>'+esc(staff.made.name)+' 님 가입 주소</b><div class="mono sm" style="word-break:break-all;margin:4px 0">'+esc(JOIN+staff.made.code)+'</div><button class="btn" id="cl_st_copy">주소 복사</button> <span class="muted sm">초대 번호 '+esc(staff.made.code)+'</span></div>';
+      if(staff&&staff.data){
+        var inv=staff.data.invites||[],mem=staff.data.members||[];
+        h+='<div class="fl">아직 가입 안 한 초대 '+inv.length+'개</div>'+(inv.length?inv.map(function(v){return '<div class="cb-row"><span>'+esc(v.name)+'</span><span class="muted sm">'+esc(v.code)+' · '+esc(dt(v.expires_at))+'까지</span><button class="btn" data-copy="'+esc(v.code)+'">주소 복사</button><button class="btn" data-cancel="'+esc(v.code)+'">취소</button></div>'}).join(''):'<div class="muted sm">없어요</div>')+
+          '<div class="fl">관리센터에 들어올 수 있는 사람 '+mem.length+'명</div>'+mem.map(function(m){var own=m.email==='sleepsave2026@gmail.com';return '<div class="cb-row"><span>'+esc(m.name||'(이름 없음)')+'</span><span class="muted sm">'+esc(m.email)+'</span>'+(own?'<span class="chip">대표</span>':'<button class="btn" data-remove="'+esc(m.email)+'">빼기</button>')+'</div>'}).join('');
+      }else h+='<div class="muted sm" style="margin-top:8px">불러오는 중…</div>';
+      return h+'</details>';
+    }
+    async function loadStaff(){
+      if(!isOwner)return;
+      var r=await sb.rpc('admin_staff_list');
+      staff=staff||{};staff.data=r.error?{invites:[],members:[]}:r.data;
+      if(r.error)alert('직원 목록을 못 불러왔어요: '+r.error.message);
+      draw();
+    }
+    function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){alert('복사했어요. 직원에게 보내 주세요.')},function(){prompt('아래 주소를 복사해 주세요',t)})}
+    function bindStaff(box){
+      var d=box.querySelector('#cl_staff');if(!d)return;
+      d.ontoggle=function(){staff=staff||{};staff.open=d.open};
+      d.querySelector('#cl_st_make').onclick=async function(){
+        var n=d.querySelector('#cl_st_name');if(!n.value.trim()){n.focus();return}
+        this.disabled=true;
+        var r=await sb.rpc('admin_staff_invite',{p_name:n.value});
+        this.disabled=false;
+        if(r.error){alert(/name taken/.test(r.error.message)?'같은 이름의 사람이 이미 있어요. 다른 이름으로 해 주세요.':'만들지 못했어요: '+r.error.message);return}
+        staff.made=r.data;staff.open=true;loadStaff();
+      };
+      var cp=d.querySelector('#cl_st_copy');if(cp)cp.onclick=function(){copy(JOIN+staff.made.code)};
+      d.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){copy(JOIN+b.dataset.copy)}});
+      d.querySelectorAll('[data-cancel]').forEach(function(b){b.onclick=async function(){
+        if(!confirm('이 초대 번호를 못 쓰게 할까요?'))return;
+        var r=await sb.rpc('admin_staff_invite_cancel',{p_code:b.dataset.cancel});if(r.error)alert('취소하지 못했어요: '+r.error.message);
+        if(staff.made&&staff.made.code===b.dataset.cancel)staff.made=null;loadStaff();
+      }});
+      d.querySelectorAll('[data-remove]').forEach(function(b){b.onclick=async function(){
+        if(!confirm(b.dataset.remove+' 계정을 관리센터에서 뺄까요?\n그 사람은 더 이상 들어오지 못해요. 지난 할 일·댓글은 남아요.'))return;
+        var r=await sb.rpc('admin_staff_remove',{p_email:b.dataset.remove});if(r.error)alert('빼지 못했어요: '+r.error.message);
+        load();loadStaff();
+      }});
     }
     async function save(id,topic,title,screen,kind,owner){
       var c=clash(id,screen,owner);
@@ -76,6 +125,7 @@
     }
     function bind(){
       var box=root.querySelector('#cl');
+      bindStaff(box);
       box.querySelector('#cl_add').onclick=async function(){
         var b=this,ti=box.querySelector('#cl_new_title'),tp=box.querySelector('#cl_new_topic');
         if(!tp.value.trim()){tp.focus();return}
@@ -137,7 +187,10 @@
         if(show)box.innerHTML='<div class="muted">불러오는 중…</div>';
         var r=await sb.rpc('admin_collab_list');
         if(r.error)throw new Error(r.error.message);
-        me=(r.data&&r.data.me)||null;list=(r.data&&r.data.tasks)||[];draw();
+        me=(r.data&&r.data.me)||null;list=(r.data&&r.data.tasks)||[];
+        people=((r.data&&r.data.people)||[]).slice();if(!people.length)people=['선민'];
+        list.forEach(function(t){if(t.owner&&people.indexOf(t.owner)<0)people.push(t.owner)});
+        var wasOwner=isOwner;isOwner=!!(r.data&&r.data.owner);draw();if(isOwner&&!wasOwner)loadStaff();
       }catch(e){
         box.innerHTML='<div class="card"><b>협업 판을 못 불러왔어요</b><p class="muted">'+esc(e.message)+'</p><button class="btn" id="retry">다시 시도</button></div>';
         box.querySelector('#retry').onclick=function(){load(true)};
@@ -158,8 +211,7 @@
       '#cl .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}#cl .sg{background:var(--surface-2);color:var(--ink);border:0;border-right:1px solid var(--line);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}#cl .sg:last-child{border-right:0}#cl .sg.on{background:var(--pc,var(--accent));color:#fff;font-weight:700}#cl .sg:focus-visible,#cl .x:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}'+
       '#cl .shs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#cl .sh{margin:0;text-align:center}#cl .sh img,#cl .sh-none{width:100%;max-height:420px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);cursor:zoom-in}#cl .sh-none{display:flex;align-items:center;justify-content:center;height:120px;color:var(--muted,#888);font-size:12px;cursor:default}#cl .sh figcaption{font-size:12px;font-weight:700;margin-top:4px}#cl .sh img:focus-visible{outline:2px solid var(--accent);outline-offset:2px}'+
       '#cl .sh-big{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:99;cursor:zoom-out}#cl .sh-big img{max-width:94vw;max-height:94vh;border-radius:8px}'+
-      '#cl .p-s{--pc:var(--ps)}#cl .p-t{--pc:var(--pt)}'+
-      '#cl .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}#cl .col-h{font-weight:800;color:var(--pc);margin-bottom:6px;font-size:16px;border-bottom:3px solid var(--pc);padding-bottom:6px}'+
+            '#cl .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:16px}#cl .mono{font-family:ui-monospace,Consolas,monospace}#cl .col-h{font-weight:800;color:var(--pc);margin-bottom:6px;font-size:16px;border-bottom:3px solid var(--pc);padding-bottom:6px}'+
       '@media (max-width:760px){#cl .cols{grid-template-columns:1fr}}';
     root.appendChild(st);
     await load(true);
