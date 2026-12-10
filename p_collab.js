@@ -1,6 +1,6 @@
 /* 협업: 같이 일하는 사람들이 보는 할 일 판(2026-12-08). 사람마다 칸 하나(첫 칸 대표 선민). 12/10부터 칸은 이름표(collab_people)+할 일 담당에서 만들고,
    대표에게만 '직원 관리'(초대 번호 만들기·취소·빼기, db/0142)가 보인다. 직원은 app.html?join=번호 로 가입.
-   전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드에 바로 안 보이고 왼쪽 작은 화면(전·후 표시)을 누르면 크게 나란히(12/10 사용자 지시). 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
+   전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드에 바로 안 보이고 왼쪽 작은 화면(전·후 표시)을 누르면 크게 나란히(12/10 사용자 지시). 카드마다 「다음 업데이트에 추가」(next_update, db/0144), 위 「다음 업데이트 목록」으로 그것만 보기, 실린 뒤 shipped_in. 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
    지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 앱 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
 (function(){
@@ -8,7 +8,7 @@
   var AREAS=[['홈','home'],['룰렛','roulette'],['지역 대항전','region'],['캐시함','cash'],['출석','attend'],['꾸미기','dress'],['친구','friends'],['설정','settings'],['시작 화면','start'],['알림·팝업','notice'],['기타','']];
   function thumb(n){var a=AREAS.find(function(x){return x[0]===n});return a&&a[1]?'thumbs/'+a[1]+'.jpg':''}
   window.PAGES.collab={render:async function(root,ctx){
-    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,people=[],isOwner=false,staff=null,timer=null,busy=false,newKind='수정',newArea='';
+    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,people=[],isOwner=false,staff=null,timer=null,busy=false,onlyNext=false,newKind='수정',newArea='';
     var COLORS=['var(--accent)','var(--pt)','#0F766E','#7C3AED','#BE185D','#4D7C0F'];
     function pc(name){var i=people.indexOf(name);return COLORS[(i<0?people.length:i)%COLORS.length]}
     var JOIN=location.origin+location.pathname.replace(/[^/]*$/,'')+'app.html?join=';
@@ -55,11 +55,17 @@
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
         (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></div>'+
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+'</div>'+
-        (done?'':'<div class="cb-row">'+kindBtns(t.kind||'수정')+'</div>')+comments(t)+
+        (done?'':'<div class="cb-row">'+kindBtns(t.kind||'수정')+'</div>')+nextRow(t)+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
+    }
+    function nextRow(t){
+      if(t.shipped_in)return '<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>';
+      return '<div class="cb-row"><button class="btn nx'+(t.next_update?' on':'')+'" data-a="next" aria-pressed="'+!!t.next_update+'">'+(t.next_update?'✓ 다음 업데이트에 들어가요 · 빼기':'다음 업데이트에 추가')+'</button>'+
+        (t.next_update&&t.next_by?'<span class="muted sm">'+esc(t.next_by)+' · '+esc(dt(t.next_at))+'</span>':'')+'</div>';
     }
     function column(name){
       var mine=list.filter(function(t){return t.owner===name}),h='<div class="col" style="--pc:'+pc(name)+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+'</div>';
+      if(onlyNext){var n=mine.filter(function(t){return t.next_update});return h+'<div class="grp-c"><div class="grp-h">다음 업데이트 '+n.length+'건</div>'+(n.length?n.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
       KINDS.forEach(function(k){
         var g=mine.filter(function(t){return t.status!=='done'&&(t.kind||'수정')===k});
         h+='<div class="grp-c"><div class="grp-h"><span class="chip">'+k+'</span> '+g.length+'건</div>'+(g.length?g.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div>';
@@ -74,9 +80,14 @@
         '<div class="fl">변경 카테고리 <span class="muted sm">(앱의 어느 화면인지)</span></div><div id="cl_new_area">'+areaTiles(newArea)+'</div>'+
         '<div class="fl">일 종류</div><div class="cb-row" id="cl_new_kind" style="margin-top:4px">'+kindBtns(newKind)+'<span class="muted sm">담당: '+esc(me||'이 계정')+'</span>'+
         '<button class="btn primary" id="cl_add" style="margin-left:auto">추가</button></div></div>'+
-        '<div class="cols">'+people.map(column).join('')+'</div>'+staffCard();
+        nextBar()+'<div class="cols">'+people.map(column).join('')+'</div>'+staffCard();
       root.querySelector('#cl').innerHTML=h;
       bind();fillShots();
+    }
+    function nextBar(){
+      var n=list.filter(function(t){return t.next_update}).length;
+      return '<div class="cb-row nxbar"><button class="btn'+(onlyNext?'':' primary')+'" id="cl_all" aria-pressed="'+!onlyNext+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">다음 업데이트 목록 '+n+'건</button>'+
+        '<span class="muted sm">카드의 「다음 업데이트에 추가」를 누르면 앱 새 버전을 만들 때 그 카드가 실려요.</span></div>';
     }
     function staffCard(){
       if(!isOwner)return '';
@@ -133,6 +144,8 @@
     function bind(){
       var box=root.querySelector('#cl');
       bindStaff(box);
+      box.querySelector('#cl_all').onclick=function(){onlyNext=false;draw()};
+      box.querySelector('#cl_only_next').onclick=function(){onlyNext=true;draw()};
       box.querySelector('#cl_add').onclick=async function(){
         var b=this,ti=box.querySelector('#cl_new_title'),tp=box.querySelector('#cl_new_topic');
         if(!tp.value.trim()){tp.focus();return}
@@ -164,6 +177,13 @@
             load();
           };
         });
+        var nx=el.querySelector('[data-a=next]');
+        if(nx)nx.onclick=async function(){
+          nx.disabled=true;
+          var r=await sb.rpc('admin_collab_next',{p_id:t.id,p_on:!t.next_update});
+          if(r.error){alert('저장하지 못했어요: '+r.error.message);nx.disabled=false;return}
+          load();
+        };
         var ck=el.querySelector('[data-a=done]');
         ck.onchange=async function(){
           ck.disabled=true;
@@ -217,6 +237,7 @@
       '#cl .is-done .cb-title{text-decoration:line-through;opacity:.65}'+
       '#cl .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}#cl .sg{background:var(--surface-2);color:var(--ink);border:0;border-right:1px solid var(--line);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}#cl .sg:last-child{border-right:0}#cl .sg.on{background:var(--pc,var(--accent));color:#fff;font-weight:700}#cl .sg:focus-visible,#cl .x:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}'+
             '#cl .sh-open{display:block;position:relative;padding:0;overflow:hidden;cursor:zoom-in;background:var(--surface-2)}#cl .sh-open img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}#cl .sh-open i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:var(--muted)}#cl .sh-open em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-style:normal;font-size:11px;text-align:center;padding:2px 0}#cl .sh-open:focus-visible{outline:2px solid var(--pc);outline-offset:2px}'+
+      '#cl .nxbar{margin:16px 0 4px}#cl .btn.nx.on{background:var(--pc);color:#fff;border-color:var(--pc)}'+
       '.sh-big{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99;cursor:zoom-out;padding:16px;box-sizing:border-box}.sh-big .sh-row{display:flex;gap:16px;justify-content:center;align-items:flex-start;color:#fff;max-width:100%}.sh-big figure{margin:0;text-align:center;color:#fff;font-size:14px;font-weight:700}.sh-big img{max-width:45vw;max-height:84vh;border-radius:8px;display:block;margin-bottom:6px}.sh-big .sh-none{width:200px;height:300px;display:flex;align-items:center;justify-content:center;border:1px dashed #888;border-radius:8px;margin-bottom:6px}.sh-big .sh-tip{color:#ccc;font-size:12px;margin:10px 0 0}'+
             '#cl .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:16px}#cl .mono{font-family:ui-monospace,Consolas,monospace}#cl .col-h{font-weight:800;color:var(--pc);margin-bottom:6px;font-size:16px;border-bottom:3px solid var(--pc);padding-bottom:6px}'+
       '@media (max-width:760px){#cl .cols{grid-template-columns:1fr}}';
