@@ -21,6 +21,8 @@
       return list.find(function(x){return x.id!==id&&x.status!=='done'&&same(x.screen,screen)&&x.owner!==owner})||null;
     }
     function kindBtns(cur){return '<div class="seg" role="group" aria-label="일 종류">'+KINDS.map(function(k){return '<button type="button" class="sg'+(k===cur?' on':'')+'" aria-pressed="'+(k===cur)+'" data-kind="'+k+'" title="'+k+': '+KIND_MEAN[k]+'">'+k+'</button>'}).join('')+'</div>'}
+    // 카드의 일 종류 = 고른 것 하나만 보이는 내림 목록(2026-12-10 사용자 지시)
+    function kindSel(cur){return '<select class="ksel" data-a="kind" aria-label="일 종류" title="'+cur+': '+KIND_MEAN[cur]+'">'+KINDS.map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+k+'</option>'}).join('')+'</select>'}
     function areaTiles(cur){return '<div class="ar" role="group" aria-label="변경 카테고리">'+AREAS.map(function(a){var on=a[0]===cur;return '<button type="button" class="at'+(on?' on':'')+'" aria-pressed="'+on+'" data-area="'+a[0]+'">'+(a[1]?'<img src="thumbs/'+a[1]+'.jpg" alt="" loading="lazy">':'<span class="at-none">…</span>')+'<span>'+a[0]+'</span></button>'}).join('')+'</div>'}
     function comments(t){
       return (t.comments||[]).map(function(m){
@@ -52,12 +54,12 @@
     function card(t){
       var done=t.status==='done',c=done?null:clash(t.id,t.screen,t.owner);
       return '<div class="card cb'+(done?' is-done':'')+'" style="--pc:'+pc(t.owner)+'" data-id="'+t.id+'">'+
-        '<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button>'+
+        '<div class="cb-tools">'+nextBtn(t)+'<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button></div>'+
         '<div class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span>'+mini(t)+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
         (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></div>'+
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+'</div>'+
-        (done?'':'<div class="cb-row">'+kindBtns(t.kind||'수정')+'</div>')+nextRow(t)+comments(t)+
+        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':'')+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
     }
     // 날짜 거르기(2026-12-10 사용자 지시): 카드를 올린 날(created_at) 기준, 이 컴퓨터 시각
@@ -75,14 +77,15 @@
       if(dRange==='pick')h+='<input type="date" id="cl_dfrom" value="'+esc(dFrom)+'" aria-label="며칠부터"><span class="muted sm">부터</span><input type="date" id="cl_dto" value="'+esc(dTo)+'" aria-label="며칠까지"><span class="muted sm">까지</span>';
       return h+'</div>';
     }
-    function nextRow(t){
-      if(t.shipped_in)return '<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>';
-      return '<div class="cb-row"><button class="btn nx'+(t.next_update?' on':'')+'" data-a="next" aria-pressed="'+!!t.next_update+'">'+(t.next_update?'✓ 다음 업데이트에 들어가요 · 빼기':'다음 업데이트에 추가')+'</button>'+
-        (t.next_update&&t.next_by?'<span class="muted sm">'+esc(t.next_by)+' · '+esc(dt(t.next_at))+'</span>':'')+'</div>';
+    // 다음 업데이트에 추가 예정(2026-12-10 사용자 지시: × 왼쪽, 이름 바꿈)
+    function nextBtn(t){
+      if(t.shipped_in||t.status==='done')return '';
+      return '<button class="btn nx'+(t.next_update?' on':'')+'" data-a="next" aria-pressed="'+!!t.next_update+'" title="'+(t.next_update?'누르면 예정에서 빠져요':'시험판에 넣어 볼 목록에 올려요')+'">'+(t.next_update?'✓ 추가 예정':'다음 업데이트에 추가 예정')+'</button>';
     }
+    function nextInfo(t){return t.next_update&&t.next_by?'<span class="muted sm">'+esc(t.next_by)+'님이 예정에 넣음 · '+esc(dt(t.next_at))+'</span>':''}
     function column(name){
       var mine=list.filter(function(t){return t.owner===name&&inDate(t)}),h='<div class="col" style="--pc:'+pc(name)+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+'</div>';
-      if(onlyNext){var n=mine.filter(function(t){return t.next_update});return h+'<div class="grp-c"><div class="grp-h">다음 업데이트 '+n.length+'건</div>'+(n.length?n.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
+      if(onlyNext){var n=mine.filter(function(t){return t.next_update});return h+'<div class="grp-c"><div class="grp-h">업데이트 예정 '+n.length+'건</div>'+(n.length?n.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
       KINDS.forEach(function(k){
         var g=mine.filter(function(t){return t.status!=='done'&&(t.kind||'수정')===k});
         h+='<div class="grp-c"><div class="grp-h"><span class="chip">'+k+'</span> '+g.length+'건</div>'+(g.length?g.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div>';
@@ -104,8 +107,8 @@
     }
     function nextBar(){
       var n=list.filter(function(t){return t.next_update}).length;
-      return '<div class="cb-row nxbar"><button class="btn'+(onlyNext?'':' primary')+'" id="cl_all" aria-pressed="'+!onlyNext+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">다음 업데이트 목록 '+n+'건</button>'+
-        '<span class="muted sm">카드의 「다음 업데이트에 추가」를 누르면 앱 새 버전을 만들 때 그 카드가 실려요.</span></div>';
+      return '<div class="cb-row nxbar"><button class="btn'+(onlyNext?'':' primary')+'" id="cl_all" aria-pressed="'+!onlyNext+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">업데이트 예정 목록 '+n+'건</button>'+
+        '<span class="muted sm">카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 모인 것으로 시험판을 만들어 먼저 확인해요.</span></div>';
     }
     function staffCard(){
       if(!isOwner)return '';
@@ -191,15 +194,13 @@
       });
       box.querySelectorAll('.cb').forEach(function(el){
         var t=list.find(function(x){return x.id===Number(el.dataset.id)});
-        el.querySelectorAll('[data-kind]').forEach(function(b){
-          b.onclick=async function(){
-            if(b.dataset.kind===t.kind)return;
-            b.disabled=true;
-            var r=await sb.rpc('admin_collab_save',{p_id:t.id,p_topic:t.topic||'(주제 없음)',p_title:t.title,p_screen:t.screen,p_kind:b.dataset.kind});
-            if(r.error)alert('저장하지 못했어요: '+r.error.message);
-            load();
-          };
-        });
+        var ks=el.querySelector('[data-a=kind]');
+        if(ks)ks.onchange=async function(){
+          ks.disabled=true;
+          var r=await sb.rpc('admin_collab_save',{p_id:t.id,p_topic:t.topic||'(주제 없음)',p_title:t.title,p_screen:t.screen,p_kind:ks.value});
+          if(r.error)alert('저장하지 못했어요: '+r.error.message);
+          load();
+        };
         var nx=el.querySelector('[data-a=next]');
         if(nx)nx.onclick=async function(){
           nx.disabled=true;
@@ -255,7 +256,7 @@
       '#cl #cl_new_title,#cl #cl_new_topic{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
       '#cl .cb-row textarea{flex:1;min-width:140px;resize:vertical}#cl .grp-c{margin-top:14px}#cl .grp-h,#cl summary{font-weight:700;margin-bottom:8px}#cl summary{cursor:pointer}'+
       '#cl .cb{position:relative;margin-bottom:8px;border-left:4px solid var(--pc);padding-right:40px}#cl .cb-title{font-size:14.5px}#cl .cm{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}#cl .cm-b{white-space:pre-wrap;margin-top:2px}'+
-      '#cl .x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted,#888);font-size:20px;line-height:1;cursor:pointer}#cl .x:hover{background:var(--surface-2);color:var(--ink)}'+
+      '#cl .cb-tools{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:4px}#cl .cb-tools .nx{padding:3px 8px;font-size:12px;min-height:0}#cl .cb:has(.cb-tools .nx){padding-top:40px}#cl .cb .ck{padding-right:28px}#cl .ksel{padding:4px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-weight:600;background:var(--surface,#fff);cursor:pointer}#cl .x{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted,#888);font-size:20px;line-height:1;cursor:pointer}#cl .x:hover{background:var(--surface-2);color:var(--ink)}'+
       '#cl .ck{display:flex;gap:10px;align-items:flex-start}#cl .ck input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--pc);cursor:pointer}'+
       '#cl .is-done .cb-title{text-decoration:line-through;opacity:.65}'+
       '#cl .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}#cl .sg{background:var(--surface-2);color:var(--ink);border:0;border-right:1px solid var(--line);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}#cl .sg:last-child{border-right:0}#cl .sg.on{background:var(--pc,var(--accent));color:#fff;font-weight:700}#cl .sg:focus-visible,#cl .x:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}'+
