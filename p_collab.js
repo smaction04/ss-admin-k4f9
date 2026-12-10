@@ -123,12 +123,15 @@
       var b=builds[0],act=b&&(b.status==='queued'||b.status==='running');
       var h='<div class="card bld"><div class="cb-row"><button class="btn primary" id="cl_build"'+(act||!n?' disabled':'')+'>적용하기</button>'+
         '<span class="muted sm">'+(n?'업데이트 예정 '+n+'건을 담은 시험판(연습용 앱)을 만들어요. 5~10분 걸려요.':'업데이트 예정 카드가 없어요.')+'</span></div>';
-      if(b){
-        h+='<div class="bld-st"><b>시험판 '+esc(String(b.id))+'</b> · '+esc(BST[b.status]||b.status)+' · '+esc(dt(b.created_at))+(b.requested_by?' · '+esc(b.requested_by)+'님':'')+
+      // 12/11 사용자 지시: 시험판마다 담긴 카드 목록을 남겨, 플립에 받은 파일에 무엇이 들었는지 보이게. 최근 5개(서버가 5개만 줌)
+      builds.forEach(function(b,i){
+        var cs=(b.cards||[]).map(function(id){var t=list.filter(function(x){return x.id==id})[0];return '<li>'+esc(t?(t.owner?t.owner+' · ':'')+(t.topic||'(주제 없음)'):'카드 '+id+' (지워짐)')+'</li>'}).join('');
+        h+='<div class="bld-st'+(i?' old':'')+'"><b>시험판 '+esc(String(b.id))+'</b> · '+esc(BST[b.status]||b.status)+' · '+esc(dt(b.created_at))+(b.requested_by?' · '+esc(b.requested_by)+'님':'')+
           (b.message?'<div class="muted sm">'+esc(b.message)+'</div>':'')+
-          '<div class="cb-row">'+(b.status==='done'&&b.apk_path?'<button class="btn primary" id="cl_apk">폰에 받을 파일 내려받기</button>':'')+
+          '<div class="muted sm">담긴 작업 '+(b.cards||[]).length+'건</div>'+(cs?'<ul class="bld-c">'+cs+'</ul>':'')+
+          '<div class="cb-row">'+(b.status==='done'&&b.apk_path?'<button class="btn'+(i?'':' primary')+' cl-apk" data-apk="'+esc(b.apk_path)+'">폰에 받을 파일 내려받기</button>':'')+
           (b.run_url&&/^https:\/\/github\.com\//.test(b.run_url)?'<a class="lnk" href="'+esc(b.run_url)+'" target="_blank" rel="noopener">만드는 과정 자세히 보기</a>':'')+'</div></div>';
-      }
+      });
       return h+'</div>';
     }
     function staffCard(){
@@ -195,9 +198,9 @@
         bb.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'request'}});
         if(r.error){var m=r.error.message;try{m=(await r.error.context.json()).error||m}catch(e){}alert('시험판을 시작하지 못했어요: '+m)}
         load(false)};
-      var ba=box.querySelector('#cl_apk');if(ba)ba.onclick=async function(){
-        var r=await sb.storage.from('test-builds').createSignedUrl(builds[0].apk_path,600,{download:true});
-        if(r.error){alert('내려받지 못했어요: '+r.error.message);return}location.href=r.data.signedUrl};
+      box.querySelectorAll('.cl-apk').forEach(function(ba){ba.onclick=async function(){
+        var r=await sb.storage.from('test-builds').createSignedUrl(ba.dataset.apk,600,{download:true});
+        if(r.error){alert('내려받지 못했어요: '+r.error.message);return}location.href=r.data.signedUrl}});
       box.querySelectorAll('[data-range]').forEach(function(b){b.onclick=function(){dRange=b.dataset.range;if(dRange==='pick'&&!dFrom&&!dTo){dFrom=ymd(Date.now()-6*864e5);dTo=ymd(Date.now())}draw()}});
       var df=box.querySelector('#cl_dfrom'),dto=box.querySelector('#cl_dto');
       if(df)df.onchange=function(){dFrom=df.value;draw()};
@@ -319,7 +322,7 @@
     root.innerHTML='<div id="cl"></div>';
     var st=document.createElement('style');
     st.textContent='#cl{--ps:var(--accent);--pt:#C2410C;--nx:#7C3AED}@media (prefers-color-scheme:dark){#cl{--pt:#FB923C}}'+
-      '#cl .bld{margin:8px 0;padding:12px 14px;border-left:3px solid var(--nx)}#cl .bld-st{margin-top:8px}#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
+      '#cl .bld{margin:8px 0;padding:12px 14px;border-left:3px solid var(--nx)}#cl .bld-st{margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#e2e8f0)}#cl .bld-st.old{opacity:.75}#cl .bld-c{margin:4px 0 6px;padding-left:1.2em;font-size:13px}#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
       '#cl .ar{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#cl .at{display:flex;flex-direction:column;align-items:center;gap:3px;width:68px;padding:5px 3px;background:var(--surface-2);color:var(--ink);border:2px solid transparent;border-radius:10px;font:inherit;font-size:11.5px;cursor:pointer}#cl .at img,#cl .at-none{width:40px;height:64px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--line);background:var(--surface)}#cl .at-none{display:flex;align-items:center;justify-content:center;color:var(--muted,#888)}#cl .at.on{border-color:var(--accent);font-weight:700}#cl .at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}'+
       '#cl .cb-th{float:left;width:56px;height:90px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line);margin:0 8px 2px 0}'+
       '#cl #cl_new_title,#cl #cl_new_topic{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
