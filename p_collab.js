@@ -97,7 +97,7 @@
         h+='<details class="grp-c kgrp" data-shut="'+esc(key)+'"'+(SHUT[key]?'':' open')+'><summary><span class="chip kc '+KCLS[k]+'">'+k+'</span> '+g.length+'건</summary>'+(g.length?g.map(card).join(''):'<div class="muted sm">없어요</div>')+'</details>';
       });
       var d=mine.filter(function(t){return t.status==='done'});
-      return h+'<details class="grp-c"><summary><span class="chip good">완료</span> '+d.length+'건</summary>'+d.map(card).join('')+'</details></div>';
+      var dk=name+'|완료';return h+'<details class="grp-c kgrp" data-shut="'+esc(dk)+'" data-inv="1"'+(SHUT[dk]?' open':'')+'><summary><span class="chip good">완료</span> '+d.length+'건</summary>'+d.map(card).join('')+'</details></div>';
     }
     function draw(){
       var h='<details class="card" id="cl_addbox"'+(addOpen?' open':'')+'><summary><b>직접 추가</b> <span class="muted sm">(할 일을 손으로 적어 넣을 때)</span></summary><div class="muted sm">끝나면 할 일 왼쪽 네모 칸에 체크하면 완료돼요. 누가 언제 완료했는지 남아요.</div>'+
@@ -186,7 +186,7 @@
       var box=root.querySelector('#cl');
       bindStaff(box);
       var ab=box.querySelector('#cl_addbox');ab.ontoggle=function(){addOpen=ab.open};
-      box.querySelectorAll('details.kgrp').forEach(function(d){d.ontoggle=function(){var k=d.dataset.shut;if(d.open)delete SHUT[k];else SHUT[k]=1;try{localStorage.setItem('collab_shut',JSON.stringify(SHUT))}catch(e){}}});
+      box.querySelectorAll('details.kgrp').forEach(function(d){d.ontoggle=function(){var k=d.dataset.shut;if(d.open===!d.dataset.inv)delete SHUT[k];else SHUT[k]=1;try{localStorage.setItem('collab_shut',JSON.stringify(SHUT))}catch(e){}}});
       box.querySelector('#cl_all').onclick=function(){onlyNext=false;draw()};
       box.querySelector('#cl_only_next').onclick=function(){onlyNext=true;draw()};
       var bb=box.querySelector('#cl_build');if(bb)bb.onclick=async function(){
