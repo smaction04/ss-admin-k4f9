@@ -1,6 +1,6 @@
 /* 협업: 같이 일하는 사람들이 보는 할 일 판(2026-12-08). 사람마다 칸 하나(첫 칸 대표 선민). 12/10부터 칸은 이름표(collab_people)+할 일 담당에서 만들고,
    대표에게만 '직원 관리'(초대 번호 만들기·취소·빼기, db/0142)가 보인다. 직원은 app.html?join=번호 로 가입.
-   전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드 안 두 칸, 누르면 크게. 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
+   전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드에 바로 안 보이고 왼쪽 작은 화면(전·후 표시)을 누르면 크게 나란히(12/10 사용자 지시). 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
    지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 앱 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
 (function(){
@@ -26,27 +26,34 @@
       }).join('');
     }
     var urls={};
-    function shots(t){
-      if(!t.before_img&&!t.after_img)return '';
-      function one(k,lab){var p=t[k+'_img'];return '<figure class="sh">'+(p?'<img data-shot="'+esc(p)+'" alt="'+lab+' 화면" tabindex="0" role="button">':'<div class="sh-none">사진 없음</div>')+'<figcaption>'+lab+'</figcaption></figure>'}
-      return '<div class="shs">'+one('before','바뀌기 전')+one('after','바뀐 뒤')+'</div>';
+    function mini(t){
+      var th=thumb(t.screen),has=t.before_img||t.after_img;
+      if(!has)return th?'<img class="cb-th" src="'+th+'" alt="">':'';
+      return '<span class="cb-th sh-open" tabindex="0" role="button" title="누르면 바뀌기 전·후를 크게 봐요" aria-label="바뀌기 전·후 크게 보기" data-b="'+esc(t.before_img||'')+'" data-a2="'+esc(t.after_img||'')+'">'+(th?'<img src="'+th+'" alt="">':'<i>사진</i>')+'<em>전·후</em></span>';
     }
-    async function fillShots(){
-      var els=[].slice.call(root.querySelectorAll('img[data-shot]'));
-      for(var i=0;i<els.length;i++){
-        var im=els[i],p=im.dataset.shot;
-        if(!urls[p]){var r=await sb.storage.from('collab-shots').createSignedUrl(p,3600);if(r.error){im.alt='사진을 못 불러왔어요';continue}urls[p]=r.data.signedUrl}
-        im.src=urls[p];
-        im.onclick=im.onkeydown=function(e){if(e.type==='keydown'&&e.key!=='Enter')return;var o=document.createElement('div');o.className='sh-big';o.innerHTML='<img src="'+this.src+'" alt="">';o.onclick=function(){o.remove()};root.appendChild(o)};
-      }
+    async function signed(p){
+      if(!p)return '';
+      if(!urls[p]){var r=await sb.storage.from('collab-shots').createSignedUrl(p,3600);if(r.error)return '';urls[p]=r.data.signedUrl}
+      return urls[p];
+    }
+    async function openShots(el){
+      var o=document.createElement('div');o.className='sh-big';o.innerHTML='<div class="sh-row">불러오는 중…</div>';o.onclick=function(){o.remove()};document.body.appendChild(o);
+      var b=await signed(el.dataset.b),a=await signed(el.dataset.a2);
+      function f(u,lab){return '<figure>'+(u?'<img src="'+u+'" alt="'+lab+' 화면">':'<div class="sh-none">사진 없음</div>')+'<figcaption>'+lab+'</figcaption></figure>'}
+      o.innerHTML='<div class="sh-row">'+f(b,'바뀌기 전')+f(a,'바뀐 뒤')+'</div><p class="sh-tip">아무 데나 누르면 닫혀요</p>';
+    }
+    function fillShots(){
+      [].slice.call(root.querySelectorAll('.sh-open')).forEach(function(el){
+        el.onclick=el.onkeydown=function(e){if(e.type==='keydown'&&e.key!=='Enter')return;e.preventDefault();openShots(el)};
+      });
     }
     function card(t){
       var done=t.status==='done',c=done?null:clash(t.id,t.screen,t.owner);
       return '<div class="card cb'+(done?' is-done':'')+'" style="--pc:'+pc(t.owner)+'" data-id="'+t.id+'">'+
         '<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button>'+
-        '<div class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span>'+(thumb(t.screen)?'<img class="cb-th" src="'+thumb(t.screen)+'" alt="">':'')+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
+        '<div class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span>'+mini(t)+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
-        (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></div>'+shots(t)+
+        (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></div>'+
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+'</div>'+
         (done?'':'<div class="cb-row">'+kindBtns(t.kind||'수정')+'</div>')+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
@@ -209,8 +216,8 @@
       '#cl .ck{display:flex;gap:10px;align-items:flex-start}#cl .ck input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--pc);cursor:pointer}'+
       '#cl .is-done .cb-title{text-decoration:line-through;opacity:.65}'+
       '#cl .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}#cl .sg{background:var(--surface-2);color:var(--ink);border:0;border-right:1px solid var(--line);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}#cl .sg:last-child{border-right:0}#cl .sg.on{background:var(--pc,var(--accent));color:#fff;font-weight:700}#cl .sg:focus-visible,#cl .x:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}'+
-      '#cl .shs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#cl .sh{margin:0;text-align:center}#cl .sh img,#cl .sh-none{width:100%;max-height:420px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);cursor:zoom-in}#cl .sh-none{display:flex;align-items:center;justify-content:center;height:120px;color:var(--muted,#888);font-size:12px;cursor:default}#cl .sh figcaption{font-size:12px;font-weight:700;margin-top:4px}#cl .sh img:focus-visible{outline:2px solid var(--accent);outline-offset:2px}'+
-      '.sh-big{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:99;cursor:zoom-out}.sh-big img{max-width:94vw;max-height:94vh;border-radius:8px}'+
+            '#cl .sh-open{display:block;position:relative;padding:0;overflow:hidden;cursor:zoom-in;background:var(--surface-2)}#cl .sh-open img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}#cl .sh-open i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:var(--muted)}#cl .sh-open em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-style:normal;font-size:11px;text-align:center;padding:2px 0}#cl .sh-open:focus-visible{outline:2px solid var(--pc);outline-offset:2px}'+
+      '.sh-big{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99;cursor:zoom-out;padding:16px;box-sizing:border-box}.sh-big .sh-row{display:flex;gap:16px;justify-content:center;align-items:flex-start;color:#fff;max-width:100%}.sh-big figure{margin:0;text-align:center;color:#fff;font-size:14px;font-weight:700}.sh-big img{max-width:45vw;max-height:84vh;border-radius:8px;display:block;margin-bottom:6px}.sh-big .sh-none{width:200px;height:300px;display:flex;align-items:center;justify-content:center;border:1px dashed #888;border-radius:8px;margin-bottom:6px}.sh-big .sh-tip{color:#ccc;font-size:12px;margin:10px 0 0}'+
             '#cl .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:16px}#cl .mono{font-family:ui-monospace,Consolas,monospace}#cl .col-h{font-weight:800;color:var(--pc);margin-bottom:6px;font-size:16px;border-bottom:3px solid var(--pc);padding-bottom:6px}'+
       '@media (max-width:760px){#cl .cols{grid-template-columns:1fr}}';
     root.appendChild(st);
