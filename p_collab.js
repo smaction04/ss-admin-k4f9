@@ -18,9 +18,9 @@
     var JOIN=location.origin+location.pathname.replace(/[^/]*$/,'')+'app.html?join=';
     function dt(s){return s?new Date(s).toLocaleString('ko-KR',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):''}
     function same(a,b){return a&&b&&a.trim().toLowerCase()===b.trim().toLowerCase()}
-    function clash(id,screen,owner){
+    function clash(id,screen,owner){  // 확정(confirmed_in)된 카드는 본판에 합쳐져 겹침 대상 아님
       if(!(screen||'').trim())return null;
-      return list.find(function(x){return x.id!==id&&x.status!=='done'&&same(x.screen,screen)&&x.owner!==owner})||null;
+      return list.find(function(x){return x.id!==id&&x.status!=='done'&&!x.confirmed_in&&same(x.screen,screen)&&x.owner!==owner})||null;
     }
     function kindBtns(cur){return '<div class="seg" role="group" aria-label="일 종류">'+KINDS.map(function(k){return '<button type="button" class="sg'+(k===cur?' on':'')+'" aria-pressed="'+(k===cur)+'" data-kind="'+k+'" title="'+k+': '+KIND_MEAN[k]+'">'+k+'</button>'}).join('')+'</div>'}
     // 카드의 일 종류 = 고른 것 하나만 보이는 내림 목록(2026-12-10 사용자 지시)
@@ -55,7 +55,7 @@
       });
     }
     function card(t){
-      var done=t.status==='done',c=done?null:clash(t.id,t.screen,t.owner);
+      var done=t.status==='done',c=done||t.confirmed_in?null:clash(t.id,t.screen,t.owner);
       return '<div class="card cb'+(done?' is-done':'')+(t.next_update&&!done?' is-next':'')+'" style="--pc:'+pc(t.owner)+'" data-id="'+t.id+'">'+
         '<div class="cb-tools">'+nextBtn(t)+'<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button></div>'+
         '<div class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span>'+mini(t)+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
