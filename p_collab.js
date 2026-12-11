@@ -1,6 +1,6 @@
 /* 협업: 같이 일하는 사람들이 보는 할 일 판(2026-12-08). 사람마다 칸 하나(첫 칸 대표 선민). 12/10부터 칸은 이름표(collab_people)+할 일 담당에서 만들고,
    대표에게만 '직원 관리'(초대 번호 만들기·취소·빼기, db/0142)가 보인다. 직원은 app.html?join=번호 로 가입.
-   전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드에 바로 안 보이고 왼쪽 작은 화면(전·후 표시)을 누르면 크게 나란히(12/10 사용자 지시). 카드마다 「다음 업데이트에 추가」(next_update, db/0144), 위 「다음 업데이트 목록」으로 그것만 보기, 실린 뒤 shipped_in. 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
+   전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드에 바로 안 보이고 왼쪽 작은 화면(전·후 표시)을 누르면 크게 나란히(12/10 사용자 지시). 카드마다 「다음 업데이트에 추가」(next_update, db/0144), 위 「다음 업데이트 목록」으로 그것만 보기, 본판에 합쳐 확정되면 confirmed_in(db/0147, 위 「업데이트 확정」 탭: 다음 버전 최종 내용 + 확정 카드), 실린 뒤 shipped_in. 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
    지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 앱 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
 (function(){
@@ -12,7 +12,7 @@
   var AREAS=[['홈','home'],['룰렛','roulette'],['지역 대항전','region'],['캐시함','cash'],['출석','attend'],['꾸미기','dress'],['친구','friends'],['설정','settings'],['시작 화면','start'],['알림·팝업','notice'],['기타','']];
   function thumb(n){var a=AREAS.find(function(x){return x[0]===n});return a&&a[1]?'thumbs/'+a[1]+'.jpg':''}
   window.PAGES.collab={render:async function(root,ctx){
-    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,people=[],isOwner=false,staff=null,timer=null,busy=false,onlyNext=false,addOpen=false,builds=[],dRange='all',dFrom='',dTo='',newKind='수정',newArea='';
+    var esc=ctx.esc,sb=ctx.sb,list=[],me=null,people=[],isOwner=false,staff=null,timer=null,busy=false,onlyNext=false,onlyConf=false,upd=null,addOpen=false,builds=[],dRange='all',dFrom='',dTo='',newKind='수정',newArea='';
     var COLORS=['var(--accent)','var(--pt)','#0F766E','#7C3AED','#BE185D','#4D7C0F'];
     function pc(name){var i=people.indexOf(name);return COLORS[(i<0?people.length:i)%COLORS.length]}
     var JOIN=location.origin+location.pathname.replace(/[^/]*$/,'')+'app.html?join=';
@@ -64,7 +64,7 @@
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
         // 진행 기록(work_note)은 화면에 안 보임(12/10 사용자 "굳이 남겨야돼?"): 태욱 작업 번호를 Claude가 찾는 용도로만 저장
 
-        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':'')+comments(t)+
+        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span></div>':'')+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
     }
     // 날짜 거르기(2026-12-10 사용자 지시): 카드를 올린 날(created_at) 기준, 이 컴퓨터 시각
@@ -84,13 +84,14 @@
     }
     // 다음 업데이트에 추가 예정(2026-12-10 사용자 지시: × 왼쪽, 이름 바꿈)
     function nextBtn(t){
-      if(t.shipped_in||t.status==='done')return '';
+      if(t.shipped_in||t.confirmed_in||t.status==='done')return '';
       return '<button class="btn nx'+(t.next_update?' on':'')+'" data-a="next" aria-pressed="'+!!t.next_update+'" title="'+(t.next_update?'누르면 예정에서 빠져요':'시험판에 넣어 볼 목록에 올려요')+'">'+(t.next_update?'✓ 추가 예정':'다음 업데이트에 추가 예정')+'</button>';
     }
     function nextInfo(t){return t.next_update&&t.next_by?'<span class="muted sm">'+esc(t.next_by)+'님이 예정에 넣음 · '+esc(dt(t.next_at))+'</span>':''}
     function cnt(m){var o=m.filter(function(t){return t.status!=='done'}),nw=o.filter(function(t){return t.kind==='신규'}).length;return ' <span class="ccnt">할 일 <b>'+o.length+'</b>건 · 신규 <b>'+nw+'</b>건</span>'}
     function column(name){
       var mine=list.filter(function(t){return t.owner===name&&inDate(t)}),h='<div class="col" style="--pc:'+pc(name)+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+cnt(mine)+'</div>';
+      if(onlyConf){var f=mine.filter(function(t){return t.confirmed_in&&!t.shipped_in});return h+'<div class="grp-c"><div class="grp-h">업데이트 확정 '+f.length+'건</div>'+(f.length?f.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
       if(onlyNext){var n=mine.filter(function(t){return t.next_update});return h+'<div class="grp-c"><div class="grp-h">업데이트 예정 '+n.length+'건</div>'+(n.length?n.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
       KINDS.forEach(function(k){
         var g=mine.filter(function(t){return t.status!=='done'&&(t.kind||'수정')===k});
@@ -114,8 +115,18 @@
     }
     function nextBar(){
       var n=list.filter(function(t){return t.next_update}).length;
-      return '<div class="cb-row nxbar"><button class="btn'+(onlyNext?'':' primary')+'" id="cl_all" aria-pressed="'+!onlyNext+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">업데이트 예정 목록 '+n+'건</button>'+
-        '<span class="muted sm">카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 모인 것으로 시험판을 만들어 먼저 확인해요.</span></div>'+(onlyNext?buildBar(n):'');
+      var fc=list.filter(function(t){return t.confirmed_in&&!t.shipped_in}).length,all=!onlyNext&&!onlyConf;
+      return '<div class="cb-row nxbar"><button class="btn'+(all?' primary':'')+'" id="cl_all" aria-pressed="'+all+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">업데이트 예정 목록 '+n+'건</button>'+
+        '<button class="btn'+(onlyConf?' primary':'')+'" id="cl_only_conf" aria-pressed="'+onlyConf+'">업데이트 확정 '+fc+'건</button>'+
+        '<span class="muted sm">'+(onlyConf?'본판에 합쳐 다음 버전에 실리기로 정해진 것이에요. 앱 가게에 올리면 카드에 「실림」이 붙고 완료로 가요.':'카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 모인 것으로 시험판을 만들어 먼저 확인해요.')+'</span></div>'+(onlyNext?buildBar(n):'')+(onlyConf?confBar():'');
+    }
+    // 업데이트 확정(2026-12-11 사용자 지시): 다음 버전에 실릴 내용 최종 정리. 원본은 관리센터 「앱 버전」의 다음 버전(data/updates.json)
+    function confBar(){
+      var v=((upd&&upd.versions)||[]).filter(function(x){return x.state==='next'})[0];
+      if(!v)return '<div class="card bld"><span class="muted sm">다음 버전 정리를 못 불러왔어요.</span></div>';
+      return '<div class="card bld"><b>v'+esc(String(v.code))+' 업데이트 최종 내용</b> <span class="muted sm">(아직 앱 가게에 안 올림)</span>'+
+        '<ul class="bld-c">'+(v.items||[]).map(function(i){return '<li>'+(i.w?'<b>'+esc(i.w)+'</b> · ':'')+esc(i.t)+'</li>'}).join('')+'</ul>'+
+        '<div class="muted sm">같은 내용이 「앱 버전」 메뉴의 아직 안 올림 칸에도 있어요.</div></div>';
     }
     // 적용하기 = 업데이트 예정 카드로 시험판(연습용 앱) 만들기. GitHub이 만들고(5~10분) 다 되면 내려받기 단추가 생김(db/0146, 서버 함수 collab-build)
     var BST={queued:'준비 중',running:'만드는 중',done:'다 만듦',failed:'못 만듦'};
@@ -191,8 +202,9 @@
       bindStaff(box);
       var ab=box.querySelector('#cl_addbox');ab.ontoggle=function(){addOpen=ab.open};
       box.querySelectorAll('details.kgrp').forEach(function(d){d.ontoggle=function(){var k=d.dataset.shut;if(d.open===!d.dataset.inv)delete SHUT[k];else SHUT[k]=1;try{localStorage.setItem('collab_shut',JSON.stringify(SHUT))}catch(e){}}});
-      box.querySelector('#cl_all').onclick=function(){onlyNext=false;draw()};
-      box.querySelector('#cl_only_next').onclick=function(){onlyNext=true;draw()};
+      box.querySelector('#cl_all').onclick=function(){onlyNext=false;onlyConf=false;draw()};
+      box.querySelector('#cl_only_next').onclick=function(){onlyNext=true;onlyConf=false;draw()};
+      box.querySelector('#cl_only_conf').onclick=function(){onlyConf=true;onlyNext=false;draw()};
       var bb=box.querySelector('#cl_build');if(bb)bb.onclick=async function(){
         if(!confirm('업데이트 예정 카드를 담은 시험판을 만들까요?\n5~10분 뒤 이 자리에 내려받기 단추가 생겨요.'))return;
         bb.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'request'}});
@@ -310,6 +322,7 @@
         if(show)box.innerHTML='<div class="muted">불러오는 중…</div>';
         var r=await sb.rpc('admin_collab_list');
         if(r.error)throw new Error(r.error.message);
+        if(!upd)try{upd=(await ctx.getDoc('updates',true)).body||{}}catch(e){}
         me=(r.data&&r.data.me)||null;list=(r.data&&r.data.tasks)||[];builds=(r.data&&r.data.builds)||[];
         people=((r.data&&r.data.people)||[]).slice();if(!people.length)people=['선민'];
         list.forEach(function(t){if(t.owner&&people.indexOf(t.owner)<0)people.push(t.owner)});
