@@ -173,6 +173,7 @@
     }
     // 적용하기 = 업데이트 예정 카드로 시험판(연습용 앱) 만들기. GitHub이 만들고(5~10분) 다 되면 내려받기 단추가 생김(db/0146, 서버 함수 collab-build)
     var BST={queued:'준비 중',running:'만드는 중',done:'다 만듦',failed:'못 만듦'};
+    var FST={queued:'깔 차례 기다리는 중',running:'까는 중',done:'깔았어요',failed:'못 깔았어요'};
     // 못 만든 까닭을 쉬운 말로(12/12): '태욱 작업 #6(작업 묶음 #7)을 합치다 겹침이 남: 파일들' → 카드 이름·화면 파일 이름만
     function failMsg(m){
       var w=/작업 #(\d+)/.exec(m),t=w&&list.filter(function(x){return new RegExp('작업 #'+w[1]+'\\b').test(x.work_note||'')})[0];
@@ -192,7 +193,12 @@
         h+='<div class="bld-st'+(i?' old':'')+'"><b>시험판 '+esc(String(b.id))+'</b> · '+esc(BST[b.status]||b.status)+' · '+esc(dt(b.created_at))+(b.requested_by?' · '+esc(b.requested_by)+'님':'')+
           (b.message?'<div class="muted sm">'+esc(b.status==='failed'?failMsg(b.message):b.message)+'</div>':'')+
           '<div class="muted sm">담긴 작업 '+(b.cards||[]).length+'건</div>'+(cs?'<ul class="bld-c">'+cs+'</ul>':'')+
-          '<div class="cb-row">'+(b.status==='done'&&b.apk_path?'<button class="btn'+(i?'':' primary')+' cl-apk" data-apk="'+esc(b.apk_path)+'">폰에 받을 파일 내려받기</button>':'')+
+          // 12/12 사용자 지시: 보내는 길 3가지(이 기기에 받기·Z플립에 깔기=이 컴퓨터가 무선으로·엣지로 카톡). 다 만들면 카톡은 서버가 바로 보냄
+          (b.status==='done'&&b.apk_path?'<div class="muted sm">다 만들면 카톡 \'나와의 채팅\'으로 받는 주소가 가요(3일 동안 열림). 엣지에서 주소를 누르고, \'내 파일 → Download\'에서 파일을 눌러 설치해요.</div>':'')+
+          (b.flip_status?'<div class="muted sm">Z플립: '+esc(b.flip_status==='queued'&&Date.now()-new Date(b.flip_at)>12e4?'아직 컴퓨터가 안 받았어요. 컴퓨터가 켜져 있어야 깔려요(켜지면 이어서 깔아요).':(FST[b.flip_status]||'')+(b.flip_msg?' · '+b.flip_msg:''))+'</div>':'')+
+          '<div class="cb-row">'+(b.status==='done'&&b.apk_path?'<button class="btn'+(i?'':' primary')+' cl-apk" data-apk="'+esc(b.apk_path)+'">이 기기에 받기</button>'+
+            '<button class="btn cl-flip" data-id="'+esc(String(b.id))+'"'+(b.flip_status==='queued'||b.flip_status==='running'?' disabled':'')+'>Z플립에 깔기</button>'+
+            '<button class="btn cl-kakao" data-id="'+esc(String(b.id))+'">엣지로 카톡 보내기</button>':'')+
           (b.run_url&&/^https:\/\/github\.com\//.test(b.run_url)?'<a class="lnk" href="'+esc(b.run_url)+'" target="_blank" rel="noopener">만드는 과정 자세히 보기</a>':'')+'</div></div>';
       });
       return h+'</div>';
@@ -265,6 +271,14 @@
       box.querySelectorAll('.cl-apk').forEach(function(ba){ba.onclick=async function(){
         var r=await sb.storage.from('test-builds').createSignedUrl(ba.dataset.apk,600,{download:true});
         if(r.error){alert('내려받지 못했어요: '+r.error.message);return}location.href=r.data.signedUrl}});
+      box.querySelectorAll('.cl-flip').forEach(function(bf){bf.onclick=async function(){
+        if(!confirm('시험판 '+bf.dataset.id+'번을 Z플립에 깔까요?\n이 컴퓨터가 켜져 있고, 플립이 같은 와이파이에 있어야 해요. 1분쯤 걸려요.'))return;
+        bf.disabled=true;var r=await sb.rpc('admin_collab_flip',{p_id:+bf.dataset.id});
+        if(r.error)alert('부탁하지 못했어요: '+r.error.message);load(false)}});
+      box.querySelectorAll('.cl-kakao').forEach(function(bk){bk.onclick=async function(){
+        bk.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'kakao',id:+bk.dataset.id}});
+        if(r.error){var m=r.error.message;try{m=(await r.error.context.json()).error||m}catch(e){}alert('카톡을 보내지 못했어요: '+m);bk.disabled=false}
+        else{bk.textContent='카톡 보냄 ✓'}}});
       box.querySelectorAll('[data-range]').forEach(function(b){b.onclick=function(){dRange=b.dataset.range;if(dRange==='pick'&&!dFrom&&!dTo){dFrom=ymd(Date.now()-6*864e5);dTo=ymd(Date.now())}draw()}});
       var df=box.querySelector('#cl_dfrom'),dto=box.querySelector('#cl_dto');
       if(df)df.onchange=function(){dFrom=df.value;draw()};
