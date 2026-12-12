@@ -62,7 +62,7 @@
         '<div class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="확인"><span>'+mini(t)+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
         (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></div>'+
-        '<div class="muted sm">'+(t.shipped_in||t.dropped_in?esc(t.owner||'')+' 작업':done?'확인'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
+        '<div class="muted sm">'+(t.shipped_in||t.dropped_in||t.confirmed_in?esc(t.owner||'')+' 작업':done?'확인'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
         // 진행 기록(work_note)은 화면에 안 보임(12/10 사용자 "굳이 남겨야돼?"): 태욱 작업 번호를 Claude가 찾는 용도로만 저장
 
         (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+(t.status==='done'?'':'<button class="lnk" data-a="unrev" data-conf="1">확정 취소(예정으로 되돌리기)</button>')+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
@@ -122,7 +122,7 @@
         '<div class="fl">일 종류</div><div class="cb-row" id="cl_new_kind" style="margin-top:4px">'+kindBtns(newKind)+'<span class="muted sm">담당: '+esc(me||'이 계정')+'</span>'+
         '<button class="btn primary" id="cl_add" style="margin-left:auto">추가</button></div>'+
         '<ul class="kmean">'+KINDS.map(function(k){return '<li><b>'+k+'</b> '+KIND_MEAN[k]+'</li>'}).join('')+'</ul></details>'+
-        nextBar()+dateBar()+'<div class="cols">'+people.map(column).join('')+'</div>'+(onlyConf?pastBar():'')+staffCard();
+        nextBar()+(onlyConf?confList()+pastBar():dateBar()+'<div class="cols">'+people.map(column).join('')+'</div>')+staffCard();
       root.querySelector('#cl').innerHTML=h;
       bind();fillShots();
     }
@@ -149,6 +149,11 @@
       return gs.map(function(g){var cs=g.k?g.k.split(',').map(function(id){return inn.filter(function(t){return t.id==id})[0]}).filter(Boolean):[];
         return '<div class="sumg"><ul class="bld-c">'+g.it.map(function(x){return '<li>'+(x.w?'<b>'+esc(x.w)+'</b> · ':'')+esc(x.t)+'</li>'}).join('')+'</ul>'+
           (cs.length?'<details><summary class="btn sm">자세히 보기 · 카드 '+cs.length+'장</summary>'+cs.map(pcard).join('')+'</details>':'')+'</div>'}).join('');
+    }
+    // 12/12 사용자 지적: 확정 칸엔 올린 날 고르기·사람별 두 칸이 필요 없음 → 확정 카드를 한 목록으로(담당자는 테두리 색·카드 아래 이름)
+    function confList(){
+      var f=list.filter(function(t){return t.confirmed_in&&!t.shipped_in});
+      return '<div class="card bld"><b>v'+nextVer()+'에 실을 카드 '+f.length+'건</b>'+(f.length?f.map(pcard).join(''):'<div class="muted sm">아직 없어요. 예정 목록에서 「통과」를 누르면 여기로 와요.</div>')+'</div>';
     }
     function pastBar(){
       var vs={};list.forEach(function(t){[t.shipped_in,t.dropped_in].forEach(function(v){if(v)vs[v]=1})});
