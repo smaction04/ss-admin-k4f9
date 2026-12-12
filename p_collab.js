@@ -62,7 +62,7 @@
         '<div class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="확인"><span>'+mini(t)+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
         (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></div>'+
-        '<div class="muted sm">'+(done?'확인'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
+        '<div class="muted sm">'+(t.shipped_in||t.dropped_in?esc(t.owner||'')+' 작업':done?'확인'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
         // 진행 기록(work_note)은 화면에 안 보임(12/10 사용자 "굳이 남겨야돼?"): 태욱 작업 번호를 Claude가 찾는 용도로만 저장
 
         (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+(t.status==='done'?'':'<button class="lnk" data-a="unrev" data-conf="1">확정 취소(예정으로 되돌리기)</button>')+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
@@ -143,19 +143,20 @@
         '<div class="muted sm">같은 내용이 「앱 버전」 메뉴의 아직 안 올림 칸에도 있어요.</div></div>';
     }
     // 지난 업데이트(2026-12-12 사용자 지시): 앱 가게에 올린 버전마다 실린 카드·뺀 카드·최종 내용. 최신 버전만 펼침
+    function pcard(t){return '<div style="--pc:'+pc(t.owner)+'">'+card(t)+'</div>'}
     function pastBar(){
       var vs={};list.forEach(function(t){[t.shipped_in,t.dropped_in].forEach(function(v){if(v)vs[v]=1})});
       var ks=Object.keys(vs).sort(function(a,b){return +b.slice(1)-+a.slice(1)});
       if(!ks.length)return '';
-      function li(t){var w=/(태욱 )?작업 #\d+/.exec(t.work_note||'');return '<li><span class="chip kc '+(KCLS[t.kind||'수정']||'')+'">'+esc(t.kind||'수정')+'</span> <b>'+esc(t.owner||'')+'</b> · '+esc(t.topic||'(주제 없음)')+(w?' <span class="muted sm">('+esc(w[0])+')</span>':'')+'</li>'}
       return '<div class="card bld"><b>지난 업데이트</b> <span class="muted sm">앱 가게에 올린 버전마다 무엇이 들어갔고 무엇을 뺐는지예요.</span>'+ks.map(function(v,i){
         var inn=list.filter(function(t){return t.shipped_in===v}),out=list.filter(function(t){return t.dropped_in===v});
         var u=((upd&&upd.versions)||[]).filter(function(x){return 'v'+x.code===v})[0];
         return '<details class="grp-c"'+(i?'':' open')+'><summary><b>'+esc(v)+'</b>'+(u&&u.name?' <span class="muted sm">('+esc(u.name)+')</span>':'')+' · 들어간 일 '+inn.length+'건'+(out.length?' · 뺀 일 '+out.length+'건':'')+'</summary>'+
           (u&&u.items&&u.items.length?'<div class="fl">바뀐 점 요약 <span class="muted sm">(「앱 버전」 메뉴와 같은 내용)</span></div><ul class="bld-c">'+u.items.map(function(x){return '<li>'+(x.w?'<b>'+esc(x.w)+'</b> · ':'')+esc(x.t)+'</li>'}).join('')+'</ul>':'')+
           '<details><summary class="btn">자세히 보기 · 들어간 일 '+inn.length+'건'+(out.length?' · 뺀 일 '+out.length+'건':'')+'</summary>'+
-          '<div class="fl">들어간 일</div><ul class="bld-c">'+(inn.length?inn.map(li).join(''):'<li class="muted sm">없어요</li>')+'</ul>'+
-          (out.length?'<div class="fl">뺀 일 <span class="muted sm">(앱에 안 들어감)</span></div><ul class="bld-c">'+out.map(li).join('')+'</ul>':'')+'</details>'+
+          // 12/12 사용자 지시: 자세히 보기 = 판에 있는 카드 그대로(사진·댓글·고치기 포함)
+          '<div class="fl">들어간 일</div><div class="past-c">'+(inn.length?inn.map(pcard).join(''):'<div class="muted sm">없어요</div>')+'</div>'+
+          (out.length?'<div class="fl">뺀 일 <span class="muted sm">(앱에 안 들어감)</span></div><div class="past-c">'+out.map(pcard).join('')+'</div>':'')+'</details>'+
           '</details>';
       }).join('')+'</div>';
     }
