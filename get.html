@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>시험판 받기</title></head>
+<body style="font:16px sans-serif;padding:24px">
+<p id="m">시험판 파일을 받는 중이에요…</p>
+<script>
+// 카톡 단추 → 이 쪽(등록된 주소) → 시험판 파일. 우리 Supabase 보관함의 시험판 주소만 연다.
+var p=location.hash.slice(1),ok=/^object\/sign\/test-builds\/\d+\/sleepsave-test-\d+\.apk\?token=[\w.\-]+$/.test(p);
+if(ok){var u='https://mdcjpgbhpwjheaprogxr.supabase.co/storage/v1/'+p+'&download='+p.split('/')[4].split('?')[0];
+document.getElementById('m').innerHTML='받기가 안 되면 <a href="'+u+'">여기</a>를 눌러 주세요. 받은 파일을 누르면 설치 화면이 떠요.';location.replace(u)}
+else document.getElementById('m').textContent='주소가 맞지 않아요. 관리센터에서 다시 받아 주세요.';
+</script></body></html>
