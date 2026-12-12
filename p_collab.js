@@ -144,6 +144,12 @@
     }
     // 지난 업데이트(2026-12-12 사용자 지시): 앱 가게에 올린 버전마다 실린 카드·뺀 카드·최종 내용. 최신 버전만 펼침
     function pcard(t){return '<div style="--pc:'+pc(t.owner)+'">'+card(t)+'</div>'}
+    function sumGroups(items,inn){
+      var gs=[],at={};items.forEach(function(x){var k=(x.c||[]).slice().sort().join(',');if(!k){gs.push({k:'',it:[x]});return}if(at[k]==null){at[k]=gs.length;gs.push({k:k,it:[]})}gs[at[k]].it.push(x)});
+      return gs.map(function(g){var cs=g.k?g.k.split(',').map(function(id){return inn.filter(function(t){return t.id==id})[0]}).filter(Boolean):[];
+        return '<div class="sumg"><ul class="bld-c">'+g.it.map(function(x){return '<li>'+(x.w?'<b>'+esc(x.w)+'</b> · ':'')+esc(x.t)+'</li>'}).join('')+'</ul>'+
+          (cs.length?'<details><summary class="btn sm">자세히 보기 · 카드 '+cs.length+'장</summary>'+cs.map(pcard).join('')+'</details>':'')+'</div>'}).join('');
+    }
     function pastBar(){
       var vs={};list.forEach(function(t){[t.shipped_in,t.dropped_in].forEach(function(v){if(v)vs[v]=1})});
       var ks=Object.keys(vs).sort(function(a,b){return +b.slice(1)-+a.slice(1)});
@@ -152,11 +158,11 @@
         var inn=list.filter(function(t){return t.shipped_in===v}),out=list.filter(function(t){return t.dropped_in===v});
         var u=((upd&&upd.versions)||[]).filter(function(x){return 'v'+x.code===v})[0];
         return '<details class="grp-c"'+(i?'':' open')+'><summary><b>'+esc(v)+'</b>'+(u&&u.name?' <span class="muted sm">('+esc(u.name)+')</span>':'')+' · 들어간 일 '+inn.length+'건'+(out.length?' · 뺀 일 '+out.length+'건':'')+'</summary>'+
-          (u&&u.items&&u.items.length?'<div class="fl">바뀐 점 요약 <span class="muted sm">(「앱 버전」 메뉴와 같은 내용)</span></div><ul class="bld-c">'+u.items.map(function(x){return '<li>'+(x.w?'<b>'+esc(x.w)+'</b> · ':'')+esc(x.t)+'</li>'}).join('')+'</ul>':'')+
-          '<details><summary class="btn">자세히 보기 · 들어간 일 '+inn.length+'건'+(out.length?' · 뺀 일 '+out.length+'건':'')+'</summary>'+
-          // 12/12 사용자 지시: 자세히 보기 = 판에 있는 카드 그대로(사진·댓글·고치기 포함)
-          '<div class="fl">들어간 일</div><div class="past-c">'+(inn.length?inn.map(pcard).join(''):'<div class="muted sm">없어요</div>')+'</div>'+
-          (out.length?'<div class="fl">뺀 일 <span class="muted sm">(앱에 안 들어감)</span></div><div class="past-c">'+out.map(pcard).join('')+'</div>':'')+'</details>'+
+          // 12/12 사용자 지시: 요약마다 옆에 자세히 보기(그 요약이 나온 카드). 같은 카드에서 나온 요약은 한 묶음. 요약↔카드 = updates.json items[].c
+          (u&&u.items&&u.items.length?'<div class="fl">바뀐 점 요약 <span class="muted sm">(「앱 버전」 메뉴와 같은 내용)</span></div>'+sumGroups(u.items,inn):'')+
+          (function(){var used={};((u&&u.items)||[]).forEach(function(x){(x.c||[]).forEach(function(id){used[id]=1})});var rest=inn.filter(function(t){return !used[t.id]});
+            return (rest.length?'<details class="sumg"><summary class="btn">요약에 없는 카드 '+rest.length+'장 자세히 보기</summary>'+rest.map(pcard).join('')+'</details>':'')+
+              (out.length?'<details class="sumg"><summary class="btn">뺀 일 '+out.length+'건 자세히 보기 (앱에 안 들어감)</summary>'+out.map(pcard).join('')+'</details>':'')})()+
           '</details>';
       }).join('')+'</div>';
     }
@@ -387,7 +393,7 @@
     root.innerHTML='<div id="cl"></div>';
     var st=document.createElement('style');
     st.textContent='#cl{--ps:var(--accent);--pt:#C2410C;--nx:#7C3AED}@media (prefers-color-scheme:dark){#cl{--pt:#FB923C}}'+
-      '#cl .bld{margin:8px 0;padding:12px 14px;border-left:3px solid var(--nx)}#cl .bld-st{margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#e2e8f0)}#cl .bld-st.old{opacity:.75}#cl .bld-c{margin:4px 0 6px;padding-left:1.2em;font-size:13px}#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
+      '#cl .bld{margin:8px 0;padding:12px 14px;border-left:3px solid var(--nx)}#cl .bld-st{margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#e2e8f0)}#cl .bld-st.old{opacity:.75}#cl .sumg{margin:6px 0;padding:6px 0 6px;border-top:1px solid var(--line,#e2e8f0)}#cl .sumg .bld-c{margin:2px 0 4px}#cl .sumg>details>summary{display:inline-block;margin:0 0 4px 1.2em}#cl .bld-c{margin:4px 0 6px;padding-left:1.2em;font-size:13px}#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
       '#cl .ar{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#cl .at{display:flex;flex-direction:column;align-items:center;gap:3px;width:68px;padding:5px 3px;background:var(--surface-2);color:var(--ink);border:2px solid transparent;border-radius:10px;font:inherit;font-size:11.5px;cursor:pointer}#cl .at img,#cl .at-none{width:40px;height:64px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--line);background:var(--surface)}#cl .at-none{display:flex;align-items:center;justify-content:center;color:var(--muted,#888)}#cl .at.on{border-color:var(--accent);font-weight:700}#cl .at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}'+
       '#cl .cb-th{float:left;width:56px;height:90px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line);margin:0 8px 2px 0}'+
       '#cl #cl_new_title,#cl #cl_new_topic{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
