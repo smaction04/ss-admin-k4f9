@@ -65,7 +65,7 @@
         '<div class="muted sm">'+(t.shipped_in||t.dropped_in||t.confirmed_in?esc(t.owner||'')+' 작업':done?'확인'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
         // 진행 기록(work_note)은 화면에 안 보임(12/10 사용자 "굳이 남겨야돼?"): 태욱 작업 번호를 Claude가 찾는 용도로만 저장
 
-        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+(t.status==='done'?'':'<button class="lnk" data-a="unrev" data-conf="1">확정 취소(예정으로 되돌리기)</button>')+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
+        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in&&t.applied_at?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 확정 · 본판에 합침</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+(t.status==='done'?'':'<button class="lnk" data-a="unrev" data-conf="1">확정 취소(예정으로 되돌리기)</button>')+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
     }
     // 날짜 거르기(2026-12-10 사용자 지시): 카드를 올린 날(created_at) 기준, 이 컴퓨터 시각
@@ -153,7 +153,15 @@
     // 12/12 사용자 지적: 확정 칸엔 올린 날 고르기·사람별 두 칸이 필요 없음 → 확정 카드를 한 목록으로(담당자는 테두리 색·카드 아래 이름)
     function confList(){
       var f=list.filter(function(t){return t.confirmed_in&&!t.shipped_in});
-      return '<div class="card bld"><b>v'+nextVer()+'에 실을 카드 '+f.length+'건</b>'+(f.length?f.map(pcard).join(''):'<div class="muted sm">아직 없어요. 예정 목록에서 「통과」를 누르면 여기로 와요.</div>')+'</div>';
+      return applyBar(f)+'<div class="card bld"><b>v'+nextVer()+'에 실을 카드 '+f.length+'건</b>'+(f.length?f.map(pcard).join(''):'<div class="muted sm">아직 없어요. 예정 목록에서 「통과」를 누르면 여기로 와요.</div>')+'</div>';
+    }
+    // 업데이트 적용(12/12 사용자 지시, db/0151): 확정 카드를 앱 본판에 합침. 태욱 작업은 GitHub이 합치고 앱이 만들어지는지까지 봄. 앱 가게에 올리는 건 따로
+    function applyBar(f){
+      var w=f.filter(function(t){return !t.applied_at}),a=builds.filter(function(b){return b.kind==='apply'})[0],act=builds.some(function(b){return b.status==='queued'||b.status==='running'});
+      return '<div class="card bld"><div class="cb-row"><button class="btn primary" id="cl_apply"'+(act||!w.length?' disabled':'')+'>업데이트 적용</button>'+
+        '<span class="muted sm">'+(w.length?'확정 카드 '+w.length+'건을 앱 본판에 합쳐요. 합친 뒤에도 앱이 잘 만들어지는지 확인하고 넣어요. 앱 가게에 올리는 건 Claude가 따로 해요.':f.length?'확정 카드가 모두 본판에 들어갔어요. 이제 앱 가게에 올리면 돼요.':'적용할 확정 카드가 없어요.')+'</span></div>'+
+        (a?'<div class="bld-st"><b>최근 적용</b> · '+esc({queued:'준비 중',running:'합치는 중',done:'다 됨',failed:'못 함'}[a.status]||a.status)+' · '+esc(dt(a.created_at))+(a.requested_by?' · '+esc(a.requested_by)+'님':'')+
+          (a.message?'<div class="muted sm">'+esc(a.status==='failed'?failMsg(a.message):a.message)+'</div>':'')+'</div>':'')+'</div>';
     }
     function pastBar(){
       var vs={};list.forEach(function(t){[t.shipped_in,t.dropped_in].forEach(function(v){if(v)vs[v]=1})});
@@ -179,12 +187,12 @@
       var w=/작업 #(\d+)/.exec(m),t=w&&list.filter(function(x){return new RegExp('작업 #'+w[1]+'\\b').test(x.work_note||'')})[0];
       if(!/겹침/.test(m))return m;
       var f=(m.split(':').slice(1).join(':').match(/[A-Za-z0-9_]+\.(kt|xml|java)/g)||[]).filter(function(x,i,a){return a.indexOf(x)===i});
-      return (t?'「'+t.topic+'」 작업':'한 작업')+'이 이미 앱에 들어간 고침과 같은 곳을 고쳐서 합치지 못했어요'+(f.length?' (겹친 파일: '+f.join(', ')+')':'')+'. Claude에게 "시험판 겹침 풀어 줘"라고 말해 주세요.';
+      return (t?'「'+t.topic+'」 작업':'한 작업')+'이 이미 앱에 들어간 고침과 같은 곳을 고쳐서 합치지 못했어요'+(f.length?' (겹친 파일: '+f.join(', ')+')':'')+'. Claude에게 "겹침 풀어 줘"라고 말해 주세요.';
     }
     function buildBar(n){
       // 12/12 사용자 지시: 최종 업데이트로 나간(실림·뺌) 카드만 담긴 시험판은 예정 목록에 남기지 않음. 만드는 중인 것은 그대로
       var live=function(b){return b.status==='queued'||b.status==='running'||(b.cards||[]).some(function(id){var t=list.filter(function(x){return x.id==id})[0];return t&&!t.shipped_in&&!t.dropped_in})};
-      var bs=builds.filter(live),b=builds[0],act=b&&(b.status==='queued'||b.status==='running');
+      var tb=builds.filter(function(b){return b.kind!=='apply'}),bs=tb.filter(live),act=builds.some(function(b){return b.status==='queued'||b.status==='running'});
       var h='<div class="card bld"><div class="cb-row"><button class="btn primary" id="cl_build"'+(act||!n?' disabled':'')+'>적용하기</button>'+
         '<span class="muted sm">'+(n?'업데이트 예정 '+n+'건을 담은 시험판(연습용 앱)을 만들어요. 5~10분 걸려요.':'업데이트 예정 카드가 없어요.')+'</span></div>';
       // 12/11 사용자 지시: 시험판마다 담긴 카드 목록을 남겨, 플립에 받은 파일에 무엇이 들었는지 보이게. 최근 5개(서버가 5개만 줌)
@@ -271,6 +279,11 @@
       box.querySelectorAll('.cl-apk').forEach(function(ba){ba.onclick=async function(){
         var r=await sb.storage.from('test-builds').createSignedUrl(ba.dataset.apk,600,{download:true});
         if(r.error){alert('내려받지 못했어요: '+r.error.message);return}location.href=r.data.signedUrl}});
+      var ap=box.querySelector('#cl_apply');if(ap)ap.onclick=async function(){
+        if(!confirm('확정 카드를 앱 본판에 합칠까요?\n태욱 님 작업이 있으면 GitHub이 합치고 앱이 만들어지는지 봐요(5~10분). 문제가 있으면 아무것도 넣지 않고 까닭을 알려 줘요.'))return;
+        ap.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'apply'}});
+        if(r.error){var m=r.error.message;try{m=(await r.error.context.json()).error||m}catch(e){}alert('적용하지 못했어요: '+m);ap.disabled=false}
+        load(false)};
       box.querySelectorAll('.cl-flip').forEach(function(bf){bf.onclick=async function(){
         if(!confirm('시험판 '+bf.dataset.id+'번을 Z플립에 깔까요?\n이 컴퓨터가 켜져 있고, 플립이 같은 와이파이에 있어야 해요. 1분쯤 걸려요.'))return;
         bf.disabled=true;var r=await sb.rpc('admin_collab_flip',{p_id:+bf.dataset.id});
