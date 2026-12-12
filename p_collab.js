@@ -120,7 +120,7 @@
         '<div class="fl">일 종류</div><div class="cb-row" id="cl_new_kind" style="margin-top:4px">'+kindBtns(newKind)+'<span class="muted sm">담당: '+esc(me||'이 계정')+'</span>'+
         '<button class="btn primary" id="cl_add" style="margin-left:auto">추가</button></div>'+
         '<ul class="kmean">'+KINDS.map(function(k){return '<li><b>'+k+'</b> '+KIND_MEAN[k]+'</li>'}).join('')+'</ul></details>'+
-        nextBar()+dateBar()+'<div class="cols">'+people.map(column).join('')+'</div>'+staffCard();
+        nextBar()+dateBar()+'<div class="cols">'+people.map(column).join('')+'</div>'+(onlyConf?pastBar():'')+staffCard();
       root.querySelector('#cl').innerHTML=h;
       bind();fillShots();
     }
@@ -129,7 +129,7 @@
       var fc=list.filter(function(t){return t.confirmed_in&&!t.shipped_in}).length,all=!onlyNext&&!onlyConf;
       return '<div class="cb-row nxbar"><button class="btn'+(all?' primary':'')+'" id="cl_all" aria-pressed="'+all+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">업데이트 예정 목록 '+n+'건</button>'+
         '<button class="btn'+(onlyConf?' primary':'')+'" id="cl_only_conf" aria-pressed="'+onlyConf+'">업데이트 확정 '+fc+'건</button>'+
-        '<span class="muted sm">'+(onlyConf?'시험판 검수를 통과해 다음 버전에 싣기로 정한 것이에요. 앱 가게에 올리면 카드에 「실림」이 붙고 완료로 가요.':'카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 「적용하기」로 시험판을 만들어 폰에서 써 보고, 카드마다 「통과」나 「다시 고침」을 눌러요. 통과한 카드는 「업데이트 확정」으로 가요.')+'</span></div>'+(onlyNext?buildBar(n):'')+(onlyConf?confBar():'');
+        '<span class="muted sm">'+(onlyConf?'시험판 검수를 통과해 다음 버전에 싣기로 정한 것이에요. 앱 가게에 올리면 카드에 「실림」이 붙고 아래 「지난 업데이트」로 가요.':'카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 「적용하기」로 시험판을 만들어 폰에서 써 보고, 카드마다 「통과」나 「다시 고침」을 눌러요. 통과한 카드는 「업데이트 확정」으로 가요.')+'</span></div>'+(onlyNext?buildBar(n):'')+(onlyConf?confBar():'');
     }
     // 업데이트 확정(2026-12-11 사용자 지시): 다음 버전에 실릴 내용 최종 정리. 원본은 관리센터 「앱 버전」의 다음 버전(data/updates.json)
     function confBar(){
@@ -139,6 +139,22 @@
       return '<div class="card bld"><b>v'+esc(String(v.code))+' 업데이트 최종 내용</b> <span class="muted sm">(아직 앱 가게에 안 올림)</span>'+
         '<ul class="bld-c">'+(v.items||[]).map(function(i){return '<li>'+(i.w?'<b>'+esc(i.w)+'</b> · ':'')+esc(i.t)+'</li>'}).join('')+'</ul>'+
         '<div class="muted sm">같은 내용이 「앱 버전」 메뉴의 아직 안 올림 칸에도 있어요.</div></div>';
+    }
+    // 지난 업데이트(2026-12-12 사용자 지시): 앱 가게에 올린 버전마다 실린 카드·뺀 카드·최종 내용. 최신 버전만 펼침
+    function pastBar(){
+      var vs={};list.forEach(function(t){[t.shipped_in,t.dropped_in].forEach(function(v){if(v)vs[v]=1})});
+      var ks=Object.keys(vs).sort(function(a,b){return +b.slice(1)-+a.slice(1)});
+      if(!ks.length)return '';
+      function li(t){var w=/(태욱 )?작업 #\d+/.exec(t.work_note||'');return '<li><span class="chip kc '+(KCLS[t.kind||'수정']||'')+'">'+esc(t.kind||'수정')+'</span> <b>'+esc(t.owner||'')+'</b> · '+esc(t.topic||'(주제 없음)')+(w?' <span class="muted sm">('+esc(w[0])+')</span>':'')+'</li>'}
+      return '<div class="card bld"><b>지난 업데이트</b> <span class="muted sm">앱 가게에 올린 버전마다 무엇이 들어갔고 무엇을 뺐는지예요.</span>'+ks.map(function(v,i){
+        var inn=list.filter(function(t){return t.shipped_in===v}),out=list.filter(function(t){return t.dropped_in===v});
+        var u=((upd&&upd.versions)||[]).filter(function(x){return 'v'+x.code===v})[0];
+        return '<details class="grp-c"'+(i?'':' open')+'><summary><b>'+esc(v)+'</b>'+(u&&u.name?' <span class="muted sm">('+esc(u.name)+')</span>':'')+' · 들어간 일 '+inn.length+'건'+(out.length?' · 뺀 일 '+out.length+'건':'')+'</summary>'+
+          '<div class="fl">들어간 일</div><ul class="bld-c">'+(inn.length?inn.map(li).join(''):'<li class="muted sm">없어요</li>')+'</ul>'+
+          (out.length?'<div class="fl">뺀 일 <span class="muted sm">(앱에 안 들어감)</span></div><ul class="bld-c">'+out.map(li).join('')+'</ul>':'')+
+          (u&&u.items&&u.items.length?'<details><summary class="muted sm">사용자에게 바뀐 점 '+u.items.length+'가지 (「앱 버전」 메뉴와 같은 내용)</summary><ul class="bld-c">'+u.items.map(function(x){return '<li>'+(x.w?'<b>'+esc(x.w)+'</b> · ':'')+esc(x.t)+'</li>'}).join('')+'</ul></details>':'')+
+          '</details>';
+      }).join('')+'</div>';
     }
     // 적용하기 = 업데이트 예정 카드로 시험판(연습용 앱) 만들기. GitHub이 만들고(5~10분) 다 되면 내려받기 단추가 생김(db/0146, 서버 함수 collab-build)
     var BST={queued:'준비 중',running:'만드는 중',done:'다 만듦',failed:'못 만듦'};
