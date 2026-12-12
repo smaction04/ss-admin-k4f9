@@ -59,10 +59,10 @@
       var done=t.status==='done',c=done||t.confirmed_in?null:clash(t.id,t.screen,t.owner);
       return '<div class="card cb'+(done?' is-done':'')+(t.next_update&&!done?' is-next':'')+'" style="--pc:'+pc(t.owner)+'" data-id="'+t.id+'">'+
         '<div class="cb-tools">'+nextBtn(t)+'<button class="x" data-a="del" title="지우기" aria-label="지우기">×</button></div>'+
-        '<div class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="완료"><span>'+mini(t)+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
+        '<div class="ck"><input type="checkbox" data-a="done"'+(done?' checked':'')+' aria-label="확인"><span>'+mini(t)+'<b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+
         (t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+(done?' <span class="chip">'+esc(t.kind||'수정')+'</span>':'')+
         (c?' <span class="chip bad">겹침: '+esc(c.owner)+' 님도 이 화면 작업 중</span>':'')+(t.title?'<span class="cb-body">'+esc(t.title)+'</span>':'')+'</span></div>'+
-        '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
+        '<div class="muted sm">'+(done?'확인'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
         // 진행 기록(work_note)은 화면에 안 보임(12/10 사용자 "굳이 남겨야돼?"): 태욱 작업 번호를 Claude가 찾는 용도로만 저장
 
         (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+(t.status==='done'?'':'<button class="lnk" data-a="unrev" data-conf="1">확정 취소(예정으로 되돌리기)</button>')+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
@@ -97,23 +97,25 @@
         '<button class="btn" data-a="pass">통과</button>'+(t.review==='fix'?'<button class="lnk" data-a="unrev">다시 고침 표시 지우기</button>':'<button class="btn" data-a="fix">다시 고침</button>')+'</div>';
     }
     function nextInfo(t){return t.next_update&&t.next_by?'<span class="muted sm">'+esc(t.next_by)+'님이 예정에 넣음 · '+esc(dt(t.next_at))+'</span>':''}
-    function cnt(m){var o=m.filter(function(t){return t.status!=='done'}),nw=o.filter(function(t){return t.kind==='신규'}).length;return ' <span class="ccnt">할 일 <b>'+o.length+'</b>건 · 신규 <b>'+nw+'</b>건</span>'}
+    // 12/12 사용자 지시: 예정에 보낸 카드는 전체 보기에서 빠져 「업데이트 예정 목록」으로, 통과하면 「업데이트 확정」으로, 실리면 「지난 업데이트」로 옮겨감
+    function moved(t){return t.next_update||t.confirmed_in||t.shipped_in}
+    function cnt(m){var o=m.filter(function(t){return t.status!=='done'&&!moved(t)}),nw=o.filter(function(t){return t.kind==='신규'}).length;return ' <span class="ccnt">할 일 <b>'+o.length+'</b>건 · 신규 <b>'+nw+'</b>건</span>'}
     function column(name){
       var mine=list.filter(function(t){return t.owner===name&&inDate(t)}),h='<div class="col" style="--pc:'+pc(name)+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+cnt(mine)+'</div>';
       if(onlyConf){var f=mine.filter(function(t){return t.confirmed_in&&!t.shipped_in});return h+'<div class="grp-c"><div class="grp-h">업데이트 확정 '+f.length+'건</div>'+(f.length?f.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
       if(onlyNext){var n=mine.filter(function(t){return t.next_update});return h+'<div class="grp-c"><div class="grp-h">업데이트 예정 '+n.length+'건</div>'+(n.length?n.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
       KINDS.forEach(function(k){
-        var g=mine.filter(function(t){return t.status!=='done'&&(t.kind||'수정')===k});
+        var g=mine.filter(function(t){return t.status!=='done'&&!moved(t)&&(t.kind||'수정')===k});
         var key=name+'|'+k;
         h+='<details class="grp-c kgrp" data-shut="'+esc(key)+'"'+(SHUT[key]?'':' open')+'><summary><span class="chip kc '+KCLS[k]+'">'+k+'</span> '+g.length+'건</summary>'+(g.length?g.map(card).join(''):'<div class="muted sm">없어요</div>')+'</details>';
       });
       var dr=mine.filter(function(t){return t.status==='done'&&t.dropped_in});
       if(dr.length){var rk=name+'|뺌';h+='<details class="grp-c kgrp" data-shut="'+esc(rk)+'" data-inv="1"'+(SHUT[rk]?' open':'')+'><summary><span class="chip">업데이트에서 뺀 일</span> '+dr.length+'건</summary>'+dr.map(card).join('')+'</details>'}
-      var d=mine.filter(function(t){return t.status==='done'&&!t.dropped_in});
-      var dk=name+'|완료';return h+'<details class="grp-c kgrp" data-shut="'+esc(dk)+'" data-inv="1"'+(SHUT[dk]?' open':'')+'><summary><span class="chip good">완료</span> '+d.length+'건</summary>'+d.map(card).join('')+'</details></div>';
+      var d=mine.filter(function(t){return t.status==='done'&&!t.dropped_in&&!moved(t)});
+      var dk=name+'|완료';return h+'<details class="grp-c kgrp" data-shut="'+esc(dk)+'" data-inv="1"'+(SHUT[dk]?' open':'')+'><summary><span class="chip good">확인</span> <span class="muted sm">보류·의견</span> '+d.length+'건</summary>'+d.map(card).join('')+'</details></div>';
     }
     function draw(){
-      var h='<details class="card" id="cl_addbox"'+(addOpen?' open':'')+'><summary><b>직접 추가</b> <span class="muted sm">(할 일을 손으로 적어 넣을 때)</span></summary><div class="muted sm">끝나면 할 일 왼쪽 네모 칸에 체크하면 완료돼요. 누가 언제 완료했는지 남아요.</div>'+
+      var h='<details class="card" id="cl_addbox"'+(addOpen?' open':'')+'><summary><b>직접 추가</b> <span class="muted sm">(할 일을 손으로 적어 넣을 때)</span></summary><div class="muted sm">대표가 보고 왼쪽 네모 칸에 체크하면 「확인」 묶음으로 가요(보류하거나 의견을 적어 둘 때). 누가 언제 체크했는지 남아요.</div>'+
         '<label class="fl">주제<input id="cl_new_topic" maxlength="120" placeholder="예: 버튼 간격 넓히기"></label>'+
         '<label class="fl">내용<textarea id="cl_new_title" rows="3" maxlength="2000" placeholder="예: 홈 아래쪽 버튼 두 개가 붙어 있어서 손가락으로 누르기 어려움"></textarea></label>'+
         '<div class="fl">변경 카테고리 <span class="muted sm">(앱의 어느 화면인지)</span></div><div id="cl_new_area">'+areaTiles(newArea)+'</div>'+
@@ -150,9 +152,10 @@
         var inn=list.filter(function(t){return t.shipped_in===v}),out=list.filter(function(t){return t.dropped_in===v});
         var u=((upd&&upd.versions)||[]).filter(function(x){return 'v'+x.code===v})[0];
         return '<details class="grp-c"'+(i?'':' open')+'><summary><b>'+esc(v)+'</b>'+(u&&u.name?' <span class="muted sm">('+esc(u.name)+')</span>':'')+' · 들어간 일 '+inn.length+'건'+(out.length?' · 뺀 일 '+out.length+'건':'')+'</summary>'+
+          (u&&u.items&&u.items.length?'<div class="fl">바뀐 점 요약 <span class="muted sm">(「앱 버전」 메뉴와 같은 내용)</span></div><ul class="bld-c">'+u.items.map(function(x){return '<li>'+(x.w?'<b>'+esc(x.w)+'</b> · ':'')+esc(x.t)+'</li>'}).join('')+'</ul>':'')+
+          '<details><summary class="btn">자세히 보기 · 들어간 일 '+inn.length+'건'+(out.length?' · 뺀 일 '+out.length+'건':'')+'</summary>'+
           '<div class="fl">들어간 일</div><ul class="bld-c">'+(inn.length?inn.map(li).join(''):'<li class="muted sm">없어요</li>')+'</ul>'+
-          (out.length?'<div class="fl">뺀 일 <span class="muted sm">(앱에 안 들어감)</span></div><ul class="bld-c">'+out.map(li).join('')+'</ul>':'')+
-          (u&&u.items&&u.items.length?'<details><summary class="muted sm">사용자에게 바뀐 점 '+u.items.length+'가지 (「앱 버전」 메뉴와 같은 내용)</summary><ul class="bld-c">'+u.items.map(function(x){return '<li>'+(x.w?'<b>'+esc(x.w)+'</b> · ':'')+esc(x.t)+'</li>'}).join('')+'</ul></details>':'')+
+          (out.length?'<div class="fl">뺀 일 <span class="muted sm">(앱에 안 들어감)</span></div><ul class="bld-c">'+out.map(li).join('')+'</ul>':'')+'</details>'+
           '</details>';
       }).join('')+'</div>';
     }
