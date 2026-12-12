@@ -1,6 +1,7 @@
 /* 협업: 같이 일하는 사람들이 보는 할 일 판(2026-12-08). 사람마다 칸 하나(첫 칸 대표 선민). 12/10부터 칸은 이름표(collab_people)+할 일 담당에서 만들고,
    대표에게만 '직원 관리'(초대 번호 만들기·취소·빼기, db/0142)가 보인다. 직원은 app.html?join=번호 로 가입.
    전·후 사진(before_img·after_img, 비공개 보관함 collab-shots, db/0141)은 카드에 바로 안 보이고 왼쪽 작은 화면(전·후 표시)을 누르면 크게 나란히(12/10 사용자 지시). 카드마다 「다음 업데이트에 추가」(next_update, db/0144), 위 「다음 업데이트 목록」으로 그것만 보기, 본판에 합쳐 확정되면 confirmed_in(db/0147, 위 「업데이트 확정」 탭: 다음 버전 최종 내용 + 확정 카드), 실린 뒤 shipped_in. 칸은 주제(topic)·내용(title)·변경 카테고리(screen = 앱 화면을 사진으로 고름, thumbs/*.jpg) 3개 + 일 종류(kind: 수정·변경·추가·신규, db/0136·0138). 끝나면 네모 칸에 체크 = 완료(누가·언제 남음, 체크 풀면 다시 열림).
+   12/12(db/0148): 예정 카드에 「통과」(→ 다음 버전 확정)·「다시 고침」 검수 단추(review), 대표 결정으로 그 버전에서 뺀 카드는 dropped_in → '업데이트에서 뺀 일' 묶음, 시험판 실패 글은 카드 이름·파일 이름으로 쉽게.
    지우기는 카드 오른쪽 위 ×. 담당은 들어온 계정 이름으로 고정(db/0135). 같은 앱 화면을 다른 사람이 아직 안 끝냈으면 저장 전에 경고.
    내 이름은 collab_people(이메일→이름)에서 온다. 30초마다 새로 불러오고, 입력 중이면 쉰다. */
 (function(){
@@ -64,7 +65,7 @@
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
         // 진행 기록(work_note)은 화면에 안 보임(12/10 사용자 "굳이 남겨야돼?"): 태욱 작업 번호를 Claude가 찾는 용도로만 저장
 
-        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span></div>':'')+comments(t)+
+        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
     }
     // 날짜 거르기(2026-12-10 사용자 지시): 카드를 올린 날(created_at) 기준, 이 컴퓨터 시각
@@ -87,6 +88,14 @@
       if(t.shipped_in||t.confirmed_in||t.status==='done')return '';
       return '<button class="btn nx'+(t.next_update?' on':'')+'" data-a="next" aria-pressed="'+!!t.next_update+'" title="'+(t.next_update?'누르면 예정에서 빠져요':'시험판에 넣어 볼 목록에 올려요')+'">'+(t.next_update?'✓ 추가 예정':'다음 업데이트에 추가 예정')+'</button>';
     }
+    // 검수(12/12 사용자 지시): 시험판을 써 본 사람이 예정 카드에 「통과」(→ 다음 버전 확정) 또는 「다시 고침」을 누른다(db/0148)
+    function nextVer(){var vs=(upd&&upd.versions)||[],n=vs.filter(function(x){return x.state==='next'})[0];if(n)return n.code;return vs.reduce(function(m,x){return Math.max(m,Number(x.code)||0)},0)+1}
+    function revInfo(t){return t.review&&t.review_by?'<span class="muted sm">'+esc(t.review_by)+'님 '+(t.review==='pass'?'검수 통과':'다시 고침 요청')+' · '+esc(dt(t.review_at))+'</span>':''}
+    function reviewRow(t){
+      if(!t.next_update||t.confirmed_in||t.shipped_in||t.status==='done')return '';
+      return '<div class="cb-row rv">'+(t.review==='fix'?'<span class="chip bad">다시 고쳐 주세요</span>'+revInfo(t):'<span class="muted sm">시험판으로 확인했나요?</span>')+
+        '<button class="btn" data-a="pass">통과</button>'+(t.review==='fix'?'<button class="lnk" data-a="unrev">다시 고침 표시 지우기</button>':'<button class="btn" data-a="fix">다시 고침</button>')+'</div>';
+    }
     function nextInfo(t){return t.next_update&&t.next_by?'<span class="muted sm">'+esc(t.next_by)+'님이 예정에 넣음 · '+esc(dt(t.next_at))+'</span>':''}
     function cnt(m){var o=m.filter(function(t){return t.status!=='done'}),nw=o.filter(function(t){return t.kind==='신규'}).length;return ' <span class="ccnt">할 일 <b>'+o.length+'</b>건 · 신규 <b>'+nw+'</b>건</span>'}
     function column(name){
@@ -98,7 +107,9 @@
         var key=name+'|'+k;
         h+='<details class="grp-c kgrp" data-shut="'+esc(key)+'"'+(SHUT[key]?'':' open')+'><summary><span class="chip kc '+KCLS[k]+'">'+k+'</span> '+g.length+'건</summary>'+(g.length?g.map(card).join(''):'<div class="muted sm">없어요</div>')+'</details>';
       });
-      var d=mine.filter(function(t){return t.status==='done'});
+      var dr=mine.filter(function(t){return t.status==='done'&&t.dropped_in});
+      if(dr.length){var rk=name+'|뺌';h+='<details class="grp-c kgrp" data-shut="'+esc(rk)+'" data-inv="1"'+(SHUT[rk]?' open':'')+'><summary><span class="chip">업데이트에서 뺀 일</span> '+dr.length+'건</summary>'+dr.map(card).join('')+'</details>'}
+      var d=mine.filter(function(t){return t.status==='done'&&!t.dropped_in});
       var dk=name+'|완료';return h+'<details class="grp-c kgrp" data-shut="'+esc(dk)+'" data-inv="1"'+(SHUT[dk]?' open':'')+'><summary><span class="chip good">완료</span> '+d.length+'건</summary>'+d.map(card).join('')+'</details></div>';
     }
     function draw(){
@@ -118,18 +129,26 @@
       var fc=list.filter(function(t){return t.confirmed_in&&!t.shipped_in}).length,all=!onlyNext&&!onlyConf;
       return '<div class="cb-row nxbar"><button class="btn'+(all?' primary':'')+'" id="cl_all" aria-pressed="'+all+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">업데이트 예정 목록 '+n+'건</button>'+
         '<button class="btn'+(onlyConf?' primary':'')+'" id="cl_only_conf" aria-pressed="'+onlyConf+'">업데이트 확정 '+fc+'건</button>'+
-        '<span class="muted sm">'+(onlyConf?'본판에 합쳐 다음 버전에 실리기로 정해진 것이에요. 앱 가게에 올리면 카드에 「실림」이 붙고 완료로 가요.':'카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 모인 것으로 시험판을 만들어 먼저 확인해요.')+'</span></div>'+(onlyNext?buildBar(n):'')+(onlyConf?confBar():'');
+        '<span class="muted sm">'+(onlyConf?'시험판 검수를 통과해 다음 버전에 싣기로 정한 것이에요. 앱 가게에 올리면 카드에 「실림」이 붙고 완료로 가요.':'카드의 「다음 업데이트에 추가 예정」을 누르면 여기 모여요. 「적용하기」로 시험판을 만들어 폰에서 써 보고, 카드마다 「통과」나 「다시 고침」을 눌러요. 통과한 카드는 「업데이트 확정」으로 가요.')+'</span></div>'+(onlyNext?buildBar(n):'')+(onlyConf?confBar():'');
     }
     // 업데이트 확정(2026-12-11 사용자 지시): 다음 버전에 실릴 내용 최종 정리. 원본은 관리센터 「앱 버전」의 다음 버전(data/updates.json)
     function confBar(){
       var v=((upd&&upd.versions)||[]).filter(function(x){return x.state==='next'})[0];
-      if(!v)return '<div class="card bld"><span class="muted sm">다음 버전 정리를 못 불러왔어요.</span></div>';
+      if(!upd)return '<div class="card bld"><span class="muted sm">다음 버전 정리를 못 불러왔어요.</span></div>';
+      if(!v)return '<div class="card bld"><b>v'+nextVer()+' 업데이트 최종 내용</b> <span class="muted sm">아직 정리 전이에요. 확정 카드가 생기면 Claude가 「앱 버전」 메뉴에 적어요.</span></div>';
       return '<div class="card bld"><b>v'+esc(String(v.code))+' 업데이트 최종 내용</b> <span class="muted sm">(아직 앱 가게에 안 올림)</span>'+
         '<ul class="bld-c">'+(v.items||[]).map(function(i){return '<li>'+(i.w?'<b>'+esc(i.w)+'</b> · ':'')+esc(i.t)+'</li>'}).join('')+'</ul>'+
         '<div class="muted sm">같은 내용이 「앱 버전」 메뉴의 아직 안 올림 칸에도 있어요.</div></div>';
     }
     // 적용하기 = 업데이트 예정 카드로 시험판(연습용 앱) 만들기. GitHub이 만들고(5~10분) 다 되면 내려받기 단추가 생김(db/0146, 서버 함수 collab-build)
     var BST={queued:'준비 중',running:'만드는 중',done:'다 만듦',failed:'못 만듦'};
+    // 못 만든 까닭을 쉬운 말로(12/12): '태욱 작업 #6(작업 묶음 #7)을 합치다 겹침이 남: 파일들' → 카드 이름·화면 파일 이름만
+    function failMsg(m){
+      var w=/작업 #(\d+)/.exec(m),t=w&&list.filter(function(x){return new RegExp('작업 #'+w[1]+'\\b').test(x.work_note||'')})[0];
+      if(!/겹침/.test(m))return m;
+      var f=(m.split(':').slice(1).join(':').match(/[A-Za-z0-9_]+\.(kt|xml|java)/g)||[]).filter(function(x,i,a){return a.indexOf(x)===i});
+      return (t?'「'+t.topic+'」 작업':'한 작업')+'이 이미 앱에 들어간 고침과 같은 곳을 고쳐서 합치지 못했어요'+(f.length?' (겹친 파일: '+f.join(', ')+')':'')+'. Claude에게 "시험판 겹침 풀어 줘"라고 말해 주세요.';
+    }
     function buildBar(n){
       var b=builds[0],act=b&&(b.status==='queued'||b.status==='running');
       var h='<div class="card bld"><div class="cb-row"><button class="btn primary" id="cl_build"'+(act||!n?' disabled':'')+'>적용하기</button>'+
@@ -138,7 +157,7 @@
       builds.forEach(function(b,i){
         var cs=(b.cards||[]).map(function(id){var t=list.filter(function(x){return x.id==id})[0];return '<li>'+esc(t?(t.owner?t.owner+' · ':'')+(t.topic||'(주제 없음)'):'카드 '+id+' (지워짐)')+'</li>'}).join('');
         h+='<div class="bld-st'+(i?' old':'')+'"><b>시험판 '+esc(String(b.id))+'</b> · '+esc(BST[b.status]||b.status)+' · '+esc(dt(b.created_at))+(b.requested_by?' · '+esc(b.requested_by)+'님':'')+
-          (b.message?'<div class="muted sm">'+esc(b.message)+'</div>':'')+
+          (b.message?'<div class="muted sm">'+esc(b.status==='failed'?failMsg(b.message):b.message)+'</div>':'')+
           '<div class="muted sm">담긴 작업 '+(b.cards||[]).length+'건</div>'+(cs?'<ul class="bld-c">'+cs+'</ul>':'')+
           '<div class="cb-row">'+(b.status==='done'&&b.apk_path?'<button class="btn'+(i?'':' primary')+' cl-apk" data-apk="'+esc(b.apk_path)+'">폰에 받을 파일 내려받기</button>':'')+
           (b.run_url&&/^https:\/\/github\.com\//.test(b.run_url)?'<a class="lnk" href="'+esc(b.run_url)+'" target="_blank" rel="noopener">만드는 과정 자세히 보기</a>':'')+'</div></div>';
@@ -253,6 +272,18 @@
           if(r.error){alert('저장하지 못했어요: '+r.error.message);nx.disabled=false;return}
           load();
         };
+        [['pass','pass'],['fix','fix'],['unrev',null]].forEach(function(p){
+          var b=el.querySelector('[data-a='+p[0]+']');if(!b)return;
+          b.onclick=async function(){
+            var ver='v'+nextVer();
+            if(p[1]==='pass'&&!confirm('"'+(t.topic||'')+'" 시험판 검수 통과로 하고 '+ver+' 업데이트에 싣기로 확정할까요?'))return;
+            if(p[1]==='fix'&&!confirm('"'+(t.topic||'')+'"에 다시 고쳐 달라고 표시할까요?\n무엇을 고칠지는 댓글로 남겨 주세요.'))return;
+            b.disabled=true;
+            var r=await sb.rpc('admin_collab_review',{p_id:t.id,p_result:p[1],p_ver:p[1]==='pass'?ver:null});
+            if(r.error){alert('저장하지 못했어요: '+r.error.message);b.disabled=false;return}
+            load();
+          };
+        });
         var ck=el.querySelector('[data-a=done]');
         ck.onchange=async function(){
           ck.disabled=true;
