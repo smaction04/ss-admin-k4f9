@@ -103,7 +103,7 @@
     function column(name){
       var mine=list.filter(function(t){return t.owner===name&&inDate(t)}),h='<div class="col" style="--pc:'+pc(name)+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+cnt(mine)+'</div>';
       if(onlyConf){var f=mine.filter(function(t){return t.confirmed_in&&!t.shipped_in});return h+'<div class="grp-c"><div class="grp-h">업데이트 확정 '+f.length+'건</div>'+(f.length?f.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
-      if(onlyNext){var n=mine.filter(function(t){return t.next_update});return h+'<div class="grp-c"><div class="grp-h">업데이트 예정 '+n.length+'건</div>'+(n.length?n.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
+      if(onlyNext){var n=mine.filter(function(t){return t.next_update&&!t.confirmed_in&&!t.shipped_in});return h+'<div class="grp-c"><div class="grp-h">업데이트 예정 '+n.length+'건</div>'+(n.length?n.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
       KINDS.forEach(function(k){
         var g=mine.filter(function(t){return t.status!=='done'&&!moved(t)&&(t.kind||'수정')===k});
         var key=name+'|'+k;
@@ -127,7 +127,7 @@
       bind();fillShots();
     }
     function nextBar(){
-      var n=list.filter(function(t){return t.next_update}).length;
+      var n=list.filter(function(t){return t.next_update&&!t.confirmed_in&&!t.shipped_in}).length;
       var fc=list.filter(function(t){return t.confirmed_in&&!t.shipped_in}).length,all=!onlyNext&&!onlyConf;
       return '<div class="cb-row nxbar"><button class="btn'+(all?' primary':'')+'" id="cl_all" aria-pressed="'+all+'">전체 보기</button><button class="btn'+(onlyNext?' primary':'')+'" id="cl_only_next" aria-pressed="'+onlyNext+'">업데이트 예정 목록 '+n+'건</button>'+
         '<button class="btn'+(onlyConf?' primary':'')+'" id="cl_only_conf" aria-pressed="'+onlyConf+'">업데이트 확정 '+fc+'건</button>'+
@@ -181,11 +181,13 @@
       return (t?'「'+t.topic+'」 작업':'한 작업')+'이 이미 앱에 들어간 고침과 같은 곳을 고쳐서 합치지 못했어요'+(f.length?' (겹친 파일: '+f.join(', ')+')':'')+'. Claude에게 "시험판 겹침 풀어 줘"라고 말해 주세요.';
     }
     function buildBar(n){
-      var b=builds[0],act=b&&(b.status==='queued'||b.status==='running');
+      // 12/12 사용자 지시: 최종 업데이트로 나간(실림·뺌) 카드만 담긴 시험판은 예정 목록에 남기지 않음. 만드는 중인 것은 그대로
+      var live=function(b){return b.status==='queued'||b.status==='running'||(b.cards||[]).some(function(id){var t=list.filter(function(x){return x.id==id})[0];return t&&!t.shipped_in&&!t.dropped_in})};
+      var bs=builds.filter(live),b=builds[0],act=b&&(b.status==='queued'||b.status==='running');
       var h='<div class="card bld"><div class="cb-row"><button class="btn primary" id="cl_build"'+(act||!n?' disabled':'')+'>적용하기</button>'+
         '<span class="muted sm">'+(n?'업데이트 예정 '+n+'건을 담은 시험판(연습용 앱)을 만들어요. 5~10분 걸려요.':'업데이트 예정 카드가 없어요.')+'</span></div>';
       // 12/11 사용자 지시: 시험판마다 담긴 카드 목록을 남겨, 플립에 받은 파일에 무엇이 들었는지 보이게. 최근 5개(서버가 5개만 줌)
-      builds.forEach(function(b,i){
+      bs.forEach(function(b,i){
         var cs=(b.cards||[]).map(function(id){var t=list.filter(function(x){return x.id==id})[0];return '<li>'+esc(t?(t.owner?t.owner+' · ':'')+(t.topic||'(주제 없음)'):'카드 '+id+' (지워짐)')+'</li>'}).join('');
         h+='<div class="bld-st'+(i?' old':'')+'"><b>시험판 '+esc(String(b.id))+'</b> · '+esc(BST[b.status]||b.status)+' · '+esc(dt(b.created_at))+(b.requested_by?' · '+esc(b.requested_by)+'님':'')+
           (b.message?'<div class="muted sm">'+esc(b.status==='failed'?failMsg(b.message):b.message)+'</div>':'')+
