@@ -65,7 +65,7 @@
         '<div class="muted sm">'+(done?'완료'+(t.checked_by?' · '+esc(t.checked_by):'')+' · '+esc(dt(t.checked_at)):esc(dt(t.updated_at))+' 바뀜')+' <button type="button" class="lnk" data-a="edit">내용 고치기</button></div>'+
         // 진행 기록(work_note)은 화면에 안 보임(12/10 사용자 "굳이 남겨야돼?"): 태욱 작업 번호를 Claude가 찾는 용도로만 저장
 
-        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
+        (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+(t.status==='done'?'':'<button class="lnk" data-a="unrev" data-conf="1">확정 취소(예정으로 되돌리기)</button>')+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
     }
     // 날짜 거르기(2026-12-10 사용자 지시): 카드를 올린 날(created_at) 기준, 이 컴퓨터 시각
@@ -277,6 +277,7 @@
           b.onclick=async function(){
             var ver='v'+nextVer();
             if(p[1]==='pass'&&!confirm('"'+(t.topic||'')+'" 시험판 검수 통과로 하고 '+ver+' 업데이트에 싣기로 확정할까요?'))return;
+            if(p[1]===null&&b.dataset.conf&&!confirm('"'+(t.topic||'')+'" 확정을 취소하고 업데이트 예정 목록으로 되돌릴까요?'))return;
             if(p[1]==='fix'&&!confirm('"'+(t.topic||'')+'"에 다시 고쳐 달라고 표시할까요?\n무엇을 고칠지는 댓글로 남겨 주세요.'))return;
             b.disabled=true;
             var r=await sb.rpc('admin_collab_review',{p_id:t.id,p_result:p[1],p_ver:p[1]==='pass'?ver:null});
