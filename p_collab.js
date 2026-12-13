@@ -201,6 +201,15 @@
       var f=(m.split(':').slice(1).join(':').match(/[A-Za-z0-9_]+\.(kt|xml|java)/g)||[]).filter(function(x,i,a){return a.indexOf(x)===i});
       return (t?'「'+t.topic+'」 작업':'한 작업')+'이 이미 앱에 들어간 고침과 같은 곳을 고쳐서 합치지 못했어요'+(f.length?' (겹친 파일: '+f.join(', ')+')':'')+'. Claude에게 "겹침 풀어 줘"라고 말해 주세요.';
     }
+    // 12/13 사용자 지시: 받기·깔기를 누를 때마다 어디에·언제·결과를 남겨 보이게(db/0153 collab_installs). 폰에서 써 보고 문제없으면 「업데이트 확정으로 넘기기」
+    var DEV={flip:'Z플립',edge:'엣지',this:'이 기기',kakao:'카톡'},IST={done:'설치 성공',failed:'설치 실패',kakao:'카톡으로 주소 보냄',sent:'내려받기 시작'};
+    function instLog(b){
+      var r=b.installs||[];if(!r.length)return '';
+      var left=(b.cards||[]).filter(function(id){var t=list.filter(function(x){return x.id==id})[0];return t&&t.next_update&&!t.confirmed_in&&!t.shipped_in&&!t.dropped_in}).length;
+      return '<div class="inst"><div class="muted sm"><b>설치 기록</b></div><ul class="inst-l">'+r.map(function(x){
+        return '<li class="'+(x.status==='done'?'ok':x.status==='failed'?'bad':'')+'">'+esc(dt(x.at))+' · <b>'+esc(DEV[x.device]||x.device)+'</b> · '+esc(IST[x.status]||x.status)+(x.msg?' · '+esc(x.msg):'')+(x.by_name?' · '+esc(x.by_name)+'님':'')+'</li>'}).join('')+'</ul>'+
+        (b.status==='done'&&left?'<div class="cb-row"><button class="btn primary cl-conf" data-id="'+esc(String(b.id))+'" data-n="'+left+'">업데이트 확정으로 넘기기</button><span class="muted sm">폰에서 써 보고 문제없을 때 누르면, 이 시험판에 담긴 예정 카드 '+left+'건이 「업데이트 확정」으로 가요.</span></div>':'')+'</div>';
+    }
     function buildBar(n){
       // 12/12 사용자 지시: 최종 업데이트로 나간(실림·뺌) 카드만 담긴 시험판은 예정 목록에 남기지 않음. 만드는 중인 것은 그대로
       var live=function(b){return b.status==='queued'||b.status==='running'||(b.cards||[]).some(function(id){var t=list.filter(function(x){return x.id==id})[0];return t&&!t.shipped_in&&!t.dropped_in})};
@@ -215,9 +224,10 @@
           '<div class="muted sm">담긴 작업 '+(b.cards||[]).length+'건</div>'+(cs?'<ul class="bld-c">'+cs+'</ul>':'')+
           // 12/12 사용자 지시: 보내는 길(이 기기에 받기·Z플립에 깔기=이 컴퓨터가 무선으로). 12/13: 엣지는 무선으로 먼저 깔고, 못 찾으면 카톡. 카톡으로만 받기도 따로
           (b.status==='done'&&b.apk_path?'<div class="muted sm">다 만들면 엣지에 저절로 깔아요(이 컴퓨터가 무선으로). 엣지를 못 찾으면 카톡 \'나와의 채팅\'으로 받는 주소가 가요(3일 동안 열림): 주소를 누르고 \'내 파일 → Download\'에서 파일을 눌러 설치해요.</div>':'')+
-          (b.edge_status?'<div class="muted sm">엣지: '+esc(b.edge_status==='queued'&&Date.now()-new Date(b.edge_at)>12e4?'아직 컴퓨터가 안 받았어요. 컴퓨터가 꺼져 있으면 \'카톡으로 받기\'를 눌러 주세요.':(FST[b.edge_status]||'')+(b.edge_msg?' · '+b.edge_msg:''))+'</div>':'')+
-          (b.flip_status?'<div class="muted sm">Z플립: '+esc(b.flip_status==='queued'&&Date.now()-new Date(b.flip_at)>12e4?'아직 컴퓨터가 안 받았어요. 컴퓨터가 켜져 있어야 깔려요(켜지면 이어서 깔아요).':(FST[b.flip_status]||'')+(b.flip_msg?' · '+b.flip_msg:''))+'</div>':'')+
-          '<div class="cb-row">'+(b.status==='done'&&b.apk_path?'<button class="btn'+(i?'':' primary')+' cl-apk" data-apk="'+esc(b.apk_path)+'">이 기기에 받기</button>'+
+          (b.edge_status==='queued'||b.edge_status==='running'?'<div class="muted sm">엣지: '+esc(b.edge_status==='queued'&&Date.now()-new Date(b.edge_at)>12e4?'아직 컴퓨터가 안 받았어요. 컴퓨터가 꺼져 있으면 \'카톡으로 받기\'를 눌러 주세요.':FST[b.edge_status])+'</div>':'')+
+          (b.flip_status==='queued'||b.flip_status==='running'?'<div class="muted sm">Z플립: '+esc(b.flip_status==='queued'&&Date.now()-new Date(b.flip_at)>12e4?'아직 컴퓨터가 안 받았어요. 컴퓨터가 켜져 있어야 깔려요(켜지면 이어서 깔아요).':FST[b.flip_status])+'</div>':'')+
+          instLog(b)+
+          '<div class="cb-row">'+(b.status==='done'&&b.apk_path?'<button class="btn'+(i?'':' primary')+' cl-apk" data-id="'+esc(String(b.id))+'" data-apk="'+esc(b.apk_path)+'">이 기기에 받기</button>'+
             '<button class="btn cl-flip" data-id="'+esc(String(b.id))+'"'+(b.flip_status==='queued'||b.flip_status==='running'?' disabled':'')+'>Z플립에 깔기</button>'+
             '<button class="btn cl-edge" data-id="'+esc(String(b.id))+'"'+(b.edge_status==='queued'||b.edge_status==='running'?' disabled':'')+'>엣지에 받기</button>'+
             '<button class="btn cl-kakao" data-id="'+esc(String(b.id))+'">카톡으로 받기</button>':'')+
@@ -292,7 +302,10 @@
         load(false)};
       box.querySelectorAll('.cl-apk').forEach(function(ba){ba.onclick=async function(){
         var r=await sb.storage.from('test-builds').createSignedUrl(ba.dataset.apk,600,{download:true});
-        if(r.error){alert('내려받지 못했어요: '+r.error.message);return}location.href=r.data.signedUrl}});
+        if(r.error){alert('내려받지 못했어요: '+r.error.message);return}
+        var ua=navigator.userAgent,dv=/SM-F7/.test(ua)?'Z플립':/SM-S93/.test(ua)?'엣지':/Android/.test(ua)?'안드로이드 폰':/Windows/.test(ua)?'윈도 컴퓨터':/iPhone|iPad|Mac/.test(ua)?'애플 기기':'다른 기기';
+        await sb.rpc('admin_collab_install_note',{p_id:+ba.dataset.id,p_device:'this',p_msg:dv+'에서 받기 시작(설치는 폰에서 직접)'});
+        location.href=r.data.signedUrl}});
       var ap=box.querySelector('#cl_apply');if(ap)ap.onclick=async function(){
         if(!confirm('확정 카드를 앱 본판에 합칠까요?\n태욱 님 작업이 있으면 GitHub이 합치고 앱이 만들어지는지 봐요(5~10분). 문제가 있으면 아무것도 넣지 않고 까닭을 알려 줘요.'))return;
         ap.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'apply'}});
@@ -309,7 +322,13 @@
       box.querySelectorAll('.cl-kakao').forEach(function(bk){bk.onclick=async function(){
         bk.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'kakao',id:+bk.dataset.id}});
         if(r.error){var m=r.error.message;try{m=(await r.error.context.json()).error||m}catch(e){}alert('카톡을 보내지 못했어요: '+m);bk.disabled=false}
-        else{bk.textContent='카톡 보냄 ✓'}}});
+        else{bk.textContent='카톡 보냄 ✓';await sb.rpc('admin_collab_install_note',{p_id:+bk.dataset.id,p_device:'kakao',p_msg:'카톡 \'나와의 채팅\'으로 받는 주소 보냄(설치는 폰에서 직접)'});load(false)}}});
+      box.querySelectorAll('.cl-conf').forEach(function(bc){bc.onclick=async function(){
+        var ver='v'+nextVer();
+        if(!confirm('시험판 '+bc.dataset.id+'번을 폰에서 확인했고 문제없나요?\n담긴 예정 카드 '+bc.dataset.n+'건을 '+ver+' 「업데이트 확정」으로 넘겨요.'))return;
+        bc.disabled=true;var r=await sb.rpc('admin_collab_build_confirm',{p_id:+bc.dataset.id,p_ver:ver});
+        if(r.error){alert('넘기지 못했어요: '+r.error.message);bc.disabled=false;return}
+        alert(r.data+'건을 업데이트 확정으로 넘겼어요. 「업데이트 확정」에서 「업데이트 적용」을 누르면 앱 본판에 들어가요.');load(false)}});
       box.querySelectorAll('[data-range]').forEach(function(b){b.onclick=function(){dRange=b.dataset.range;if(dRange==='pick'&&!dFrom&&!dTo){dFrom=ymd(Date.now()-6*864e5);dTo=ymd(Date.now())}draw()}});
       var df=box.querySelector('#cl_dfrom'),dto=box.querySelector('#cl_dto');
       if(df)df.onchange=function(){dFrom=df.value;draw()};
@@ -445,7 +464,7 @@
     root.innerHTML='<div id="cl"></div>';
     var st=document.createElement('style');
     st.textContent='#cl{--ps:var(--accent);--pt:#C2410C;--nx:#7C3AED}@media (prefers-color-scheme:dark){#cl{--pt:#FB923C}}'+
-      '#cl .bld{margin:8px 0;padding:12px 14px;border-left:3px solid var(--nx)}#cl .bld-st{margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#e2e8f0)}#cl .bld-st.old{opacity:.75}#cl .sumg{margin:6px 0;padding:6px 0 6px;border-top:1px solid var(--line,#e2e8f0)}#cl .sumg .bld-c{margin:2px 0 4px}#cl .sumg>details>summary{display:inline-block;margin:0 0 4px 1.2em}#cl .bld-c{margin:4px 0 6px;padding-left:1.2em;font-size:13px}#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
+      '#cl .bld{margin:8px 0;padding:12px 14px;border-left:3px solid var(--nx)}#cl .bld-st{margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#e2e8f0)}#cl .bld-st.old{opacity:.75}#cl .inst{margin:6px 0;padding:6px 10px;border-radius:8px;background:var(--surface-2,#f1f5f9)}#cl .inst-l{margin:2px 0 4px;padding-left:1.1em;font-size:12.5px}#cl .inst-l li.ok b{color:#15803d}#cl .inst-l li.bad b{color:#b91c1c}#cl .sumg{margin:6px 0;padding:6px 0 6px;border-top:1px solid var(--line,#e2e8f0)}#cl .sumg .bld-c{margin:2px 0 4px}#cl .sumg>details>summary{display:inline-block;margin:0 0 4px 1.2em}#cl .bld-c{margin:4px 0 6px;padding-left:1.2em;font-size:13px}#cl .sm{font-size:12px}#cl input:not([type=checkbox]),#cl textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}'+
       '#cl .ar{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#cl .at{display:flex;flex-direction:column;align-items:center;gap:3px;width:68px;padding:5px 3px;background:var(--surface-2);color:var(--ink);border:2px solid transparent;border-radius:10px;font:inherit;font-size:11.5px;cursor:pointer}#cl .at img,#cl .at-none{width:40px;height:64px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--line);background:var(--surface)}#cl .at-none{display:flex;align-items:center;justify-content:center;color:var(--muted,#888)}#cl .at.on{border-color:var(--accent);font-weight:700}#cl .at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}'+
       '#cl .cb-th{float:left;width:56px;height:90px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line);margin:0 8px 2px 0}'+
       '#cl #cl_new_title,#cl #cl_new_topic{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
