@@ -147,10 +147,10 @@
     }
     // 업데이트 확정(2026-12-11 사용자 지시): 다음 버전에 실릴 내용 최종 정리. 원본은 관리센터 「앱 버전」의 다음 버전(data/updates.json)
     function confBar(){
-      var v=((upd&&upd.versions)||[]).filter(function(x){return x.state==='next'})[0];
+      var cv=(list.filter(function(t){return t.confirmed_in&&!t.shipped_in})[0]||{}).confirmed_in,vs0=(upd&&upd.versions)||[],v=vs0.filter(function(x){return cv?('v'+x.code)===cv&&x.state!=='live':x.state==='next'})[0]||vs0.filter(function(x){return x.state==='next'})[0];
       if(!upd)return '<div class="card bld"><span class="muted sm">다음 버전 정리를 못 불러왔어요.</span></div>';
       if(!v)return '<div class="card bld"><b>v'+nextVer()+' 업데이트 최종 내용</b> <span class="muted sm">아직 정리 전이에요. 확정 카드가 생기면 Claude가 「앱 버전」 메뉴에 적어요.</span></div>';
-      return '<div class="card bld"><b>v'+esc(String(v.code))+' 업데이트 최종 내용</b> <span class="muted sm">(아직 앱 가게에 안 올림)</span>'+
+      return '<div class="card bld"><b>v'+esc(String(v.code))+' 업데이트 최종 내용</b> <span class="muted sm">'+(v.state==='review'?'(앱 가게 검토 중)':'(아직 앱 가게에 안 올림)')+'</span>'+
         '<ul class="bld-c">'+(v.items||[]).map(function(i){return '<li>'+(i.w?'<b>'+esc(i.w)+'</b> · ':'')+esc(i.t)+'</li>'}).join('')+'</ul>'+
         '<div class="muted sm">같은 내용이 「앱 버전」 메뉴의 아직 안 올림 칸에도 있어요.</div></div>';
     }
@@ -165,7 +165,7 @@
     // 12/12 사용자 지적: 확정 칸엔 올린 날 고르기·사람별 두 칸이 필요 없음 → 확정 카드를 한 목록으로(담당자는 테두리 색·카드 아래 이름)
     function confList(){
       var f=list.filter(function(t){return t.confirmed_in&&!t.shipped_in}),fd=f.filter(inDate);
-      return applyBar(f)+dateBar()+'<div class="card bld"><b>v'+nextVer()+'에 실을 카드 '+f.length+'건</b>'+(fd.length<f.length?' <span class="muted sm">(고른 날 '+fd.length+'건)</span>':'')+(fd.length?byDate(fd):f.length?'<div class="muted sm">고른 날에 올린 카드가 없어요.</div>':'<div class="muted sm">아직 없어요. 예정 목록에서 「통과」를 누르면 여기로 와요.</div>')+'</div>';
+      return applyBar(f)+dateBar()+'<div class="card bld"><b>'+((f[0]&&f[0].confirmed_in)||('v'+nextVer()))+'에 실을 카드 '+f.length+'건</b>'+(fd.length<f.length?' <span class="muted sm">(고른 날 '+fd.length+'건)</span>':'')+(fd.length?byDate(fd):f.length?'<div class="muted sm">고른 날에 올린 카드가 없어요.</div>':'<div class="muted sm">아직 없어요. 예정 목록에서 「통과」를 누르면 여기로 와요.</div>')+'</div>';
     }
     // 업데이트 적용(12/12 사용자 지시, db/0151): 확정 카드를 앱 본판에 합침. 태욱 작업은 GitHub이 합치고 앱이 만들어지는지까지 봄. 앱 가게에 올리는 건 따로
     function applyBar(f){
