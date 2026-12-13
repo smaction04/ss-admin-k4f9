@@ -171,9 +171,19 @@
     function applyBar(f){
       var w=f.filter(function(t){return !t.applied_at}),a=builds.filter(function(b){return b.kind==='apply'})[0],act=builds.some(function(b){return b.status==='queued'||b.status==='running'});
       return '<div class="card bld"><div class="cb-row"><button class="btn primary" id="cl_apply"'+(act||!w.length?' disabled':'')+'>업데이트 적용</button>'+
-        '<span class="muted sm">'+(w.length?'확정 카드 '+w.length+'건을 앱 본판에 합쳐요. 합친 뒤에도 앱이 잘 만들어지는지 확인하고 넣어요. 앱 가게에 올리는 건 Claude가 따로 해요.':f.length?'확정 카드가 모두 본판에 들어갔어요. 이제 앱 가게에 올리면 돼요.':'적용할 확정 카드가 없어요.')+'</span></div>'+
+        '<span class="muted sm">'+(w.length?'확정 카드 '+w.length+'건을 앱 본판에 합쳐요. 합친 뒤에도 앱이 잘 만들어지는지 확인하고 넣어요. 앱 가게에 올리는 건 아래 「콘솔 업데이트」예요.':f.length?'확정 카드가 모두 본판에 들어갔어요. 이제 앱 가게에 올리면 돼요.':'적용할 확정 카드가 없어요.')+'</span></div>'+
         (a?'<div class="bld-st"><b>최근 적용</b> · '+esc({queued:'준비 중',running:'합치는 중',done:'다 됨',failed:'못 함'}[a.status]||a.status)+' · '+esc(dt(a.created_at))+(a.requested_by?' · '+esc(a.requested_by)+'님':'')+
-          (a.message?'<div class="muted sm">'+esc(a.status==='failed'?failMsg(a.message):a.message)+'</div>':'')+'</div>':'')+'</div>';
+          (a.message?'<div class="muted sm">'+esc(a.status==='failed'?failMsg(a.message):a.message)+'</div>':'')+'</div>':'')+relBar(f,act)+'</div>';
+    }
+    // 콘솔 업데이트(12/14 사용자 지시, db/0156): GitHub이 버전 올림 → 출시용 앱 파일 → 플레이 콘솔 비공개(Alpha)에 올려 검토 맡김
+    function relVer(f){return (f[0]&&f[0].confirmed_in)||('v'+nextVer())}
+    function relMine(){return list.filter(function(t){return t.owner==='선민'&&t.status!=='done'&&!t.confirmed_in&&!t.shipped_in&&!t.dropped_in})}
+    function relBar(f,act){
+      var ver=relVer(f),m=relMine(),r=builds.filter(function(b){return b.kind==='release'})[0],uv=((upd&&upd.versions)||[]).filter(function(x){return 'v'+x.code===ver})[0],sent=(r&&r.version===ver&&r.status!=='failed')||(uv&&uv.state!=='next');
+      return '<div class="cb-row" style="margin-top:10px"><button class="btn primary" id="cl_release"'+(act||sent||!(f.length+m.length)?' disabled':'')+'>콘솔 업데이트</button>'+
+        '<span class="muted sm">'+(sent?esc(ver)+'는 이미 올렸어요. 게시된 뒤 꼭 업데이트 설정은 Claude가 해요.':esc(ver)+' 앱 파일을 만들어 플레이 콘솔에 올리고 구글 검토를 맡겨요(15분쯤). 확정 카드 '+f.length+'건'+(m.length?'과 아직 확정 안 된 선민 카드 '+m.length+'건':'')+'이 실려요.')+'</span></div>'+
+        (r?'<div class="bld-st"><b>최근 콘솔 업데이트</b> · '+esc(r.version||'')+' · '+esc({queued:'준비 중',running:'올리는 중',done:'검토 맡김',failed:'못 함'}[r.status]||r.status)+' · '+esc(dt(r.created_at))+(r.requested_by?' · '+esc(r.requested_by)+'님':'')+
+          (r.message?'<div class="muted sm">'+esc(r.message)+'</div>':'')+(r.run_url?' <a class="lnk" target="_blank" rel="noopener" href="'+esc(r.run_url)+'">자세히 보기</a>':'')+'</div>':'');
     }
     function pastBar(){
       var vs={};list.forEach(function(t){[t.shipped_in,t.dropped_in].forEach(function(v){if(v)vs[v]=1})});
@@ -310,6 +320,14 @@
         if(!confirm('확정 카드를 앱 본판에 합칠까요?\n태욱 님 작업이 있으면 GitHub이 합치고 앱이 만들어지는지 봐요(5~10분). 문제가 있으면 아무것도 넣지 않고 까닭을 알려 줘요.'))return;
         ap.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'apply'}});
         if(r.error){var m=r.error.message;try{m=(await r.error.context.json()).error||m}catch(e){}alert('적용하지 못했어요: '+m);ap.disabled=false}
+        load(false)};
+      var rl=box.querySelector('#cl_release');if(rl)rl.onclick=async function(){
+        var f=list.filter(function(t){return t.confirmed_in&&!t.shipped_in}),ver=relVer(f),m=relMine();
+        if(!confirm(ver+'을 플레이 콘솔에 올려 구글 검토를 맡길까요?\n확정 카드 '+f.length+'건'+(m.length?'과 아직 확정 안 된 선민 카드 '+m.length+'건':'')+'이 실려요. 대표님이 다 시험해 본 것으로 보고 올려요.'))return;
+        var notes=prompt('사용자에게 보일 출시 노트(한두 줄). 행동 표현(잠그다·내려놓다)은 쓰지 말고 보상은 캐시로 적어 주세요.','새 화면과 기능이 더 좋아졌어요.');
+        if(notes==null)return;
+        rl.disabled=true;var r=await sb.functions.invoke('collab-build',{body:{action:'release',ver:ver,notes:notes}});
+        if(r.error){var e=r.error.message;try{e=(await r.error.context.json()).error||e}catch(x){}alert('올리지 못했어요: '+e);rl.disabled=false}
         load(false)};
       box.querySelectorAll('.cl-flip').forEach(function(bf){bf.onclick=async function(){
         if(!confirm('시험판 '+bf.dataset.id+'번을 Z플립에 깔까요?\n이 컴퓨터가 켜져 있고, 플립이 같은 와이파이에 있어야 해요. 1분쯤 걸려요.'))return;
