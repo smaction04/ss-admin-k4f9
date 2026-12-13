@@ -179,11 +179,12 @@
     function relVer(f){return (f[0]&&f[0].confirmed_in)||('v'+nextVer())}
     function relMine(){return list.filter(function(t){return t.owner==='선민'&&t.status!=='done'&&!t.confirmed_in&&!t.shipped_in&&!t.dropped_in})}
     function relBar(f,act){
+      if(!isOwner)return '';
       var ver=relVer(f),m=relMine(),r=builds.filter(function(b){return b.kind==='release'})[0],uv=((upd&&upd.versions)||[]).filter(function(x){return 'v'+x.code===ver})[0],sent=(r&&r.version===ver&&r.status!=='failed')||(uv&&uv.state!=='next');
       return '<div class="cb-row" style="margin-top:10px"><button class="btn primary" id="cl_release"'+(act||sent||!(f.length+m.length)?' disabled':'')+'>콘솔 업데이트</button>'+
         '<span class="muted sm">'+(sent?esc(ver)+'는 이미 올렸어요. 게시된 뒤 꼭 업데이트 설정은 Claude가 해요.':esc(ver)+' 앱 파일을 만들어 플레이 콘솔에 올리고 구글 검토를 맡겨요(15분쯤). 확정 카드 '+f.length+'건'+(m.length?'과 아직 확정 안 된 선민 카드 '+m.length+'건':'')+'이 실려요.')+'</span></div>'+
         (r?'<div class="bld-st"><b>최근 콘솔 업데이트</b> · '+esc(r.version||'')+' · '+esc({queued:'준비 중',running:'올리는 중',done:'검토 맡김',failed:'못 함'}[r.status]||r.status)+' · '+esc(dt(r.created_at))+(r.requested_by?' · '+esc(r.requested_by)+'님':'')+
-          (r.message?'<div class="muted sm">'+esc(r.message)+'</div>':'')+(r.run_url?' <a class="lnk" target="_blank" rel="noopener" href="'+esc(r.run_url)+'">자세히 보기</a>':'')+'</div>':'');
+          (r.message?'<div class="muted sm">'+esc(r.message)+'</div>':'')+(r.run_url&&/^https:\/\/github\.com\//.test(r.run_url)?' <a class="lnk" target="_blank" rel="noopener" href="'+esc(r.run_url)+'">자세히 보기</a>':'')+'</div>':'');
     }
     function pastBar(){
       var vs={};list.forEach(function(t){[t.shipped_in,t.dropped_in].forEach(function(v){if(v)vs[v]=1})});
