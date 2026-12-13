@@ -68,6 +68,17 @@
         (done?'':'<div class="cb-row">'+kindSel(t.kind||'수정')+nextInfo(t)+'</div>')+(t.shipped_in?'<div class="cb-row"><span class="chip good">'+esc(t.shipped_in)+' 업데이트에 실림</span></div>':t.confirmed_in&&t.applied_at?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 확정 · 본판에 합침</span></div>':t.confirmed_in?'<div class="cb-row"><span class="chip good">'+esc(t.confirmed_in)+' 업데이트 확정</span>'+revInfo(t)+(t.status==='done'?'':'<button class="lnk" data-a="unrev" data-conf="1">확정 취소(예정으로 되돌리기)</button>')+'</div>':t.dropped_in?'<div class="cb-row"><span class="chip">'+esc(t.dropped_in)+' 업데이트에서 뺌 · 앱에 안 들어감</span></div>':'')+reviewRow(t)+comments(t)+
         '<div class="cb-row"><textarea data-k="cm" rows="1" maxlength="2000" placeholder="댓글 남기기"></textarea><button class="btn" data-a="cm">보내기</button></div></div>';
     }
+    // 12/13 사용자 지시: 예정·확정 목록은 주제·요약만 한 줄로, 누르면 카드 전체. 올린 날별로 묶어 최신 날 먼저
+    var OPEN={};  // 펼쳐 둔 카드(30초마다 다시 그려도 유지)
+    function brief(t){
+      var sm=(t.title||'').replace(/\s+/g,' ');if(sm.length>70)sm=sm.slice(0,70)+'…';
+      return '<details class="brief" data-bid="'+t.id+'" style="--pc:'+pc(t.owner)+'"'+(OPEN[t.id]?' open':'')+'><summary><b class="cb-title">'+esc(t.topic||'(주제 없음)')+'</b>'+(t.screen?' <span class="chip">'+esc(t.screen)+'</span>':'')+
+        ' <span class="muted sm">'+esc(t.owner||'')+'</span>'+(sm?'<span class="bf-s">'+esc(sm)+'</span>':'')+'</summary>'+card(t)+'</details>';
+    }
+    function byDate(a){
+      var g={},ks=[];a.slice().sort(function(x,y){return new Date(y.created_at||y.updated_at)-new Date(x.created_at||x.updated_at)}).forEach(function(t){var d=ymd(t.created_at||t.updated_at);if(!g[d]){g[d]=[];ks.push(d)}g[d].push(t)});
+      return ks.map(function(d){var p=d.split('-');return '<div class="bf-d">'+(+p[1])+'월 '+(+p[2])+'일 <span class="muted sm">'+g[d].length+'건</span></div>'+g[d].map(brief).join('')}).join('');
+    }
     // 날짜 거르기(2026-12-10 사용자 지시): 카드를 올린 날(created_at) 기준, 이 컴퓨터 시각
     function ymd(d){var x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
     function inDate(t){
@@ -102,8 +113,8 @@
     function cnt(m){var o=m.filter(function(t){return t.status!=='done'&&!moved(t)}),nw=o.filter(function(t){return t.kind==='신규'}).length;return ' <span class="ccnt">할 일 <b>'+o.length+'</b>건 · 신규 <b>'+nw+'</b>건</span>'}
     function column(name){
       var mine=list.filter(function(t){return t.owner===name&&inDate(t)}),h='<div class="col" style="--pc:'+pc(name)+'"><div class="col-h">'+esc(name)+(me===name?' <span class="muted sm">(나)</span>':'')+cnt(mine)+'</div>';
-      if(onlyConf){var f=mine.filter(function(t){return t.confirmed_in&&!t.shipped_in});return h+'<div class="grp-c"><div class="grp-h">업데이트 확정 '+f.length+'건</div>'+(f.length?f.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
-      if(onlyNext){var n=mine.filter(function(t){return t.next_update&&!t.confirmed_in&&!t.shipped_in});return h+'<div class="grp-c"><div class="grp-h">업데이트 예정 '+n.length+'건</div>'+(n.length?n.map(card).join(''):'<div class="muted sm">없어요</div>')+'</div></div>'}
+      if(onlyConf){var f=mine.filter(function(t){return t.confirmed_in&&!t.shipped_in});return h+'<div class="grp-c"><div class="grp-h">업데이트 확정 '+f.length+'건</div>'+(f.length?byDate(f):'<div class="muted sm">없어요</div>')+'</div></div>'}
+      if(onlyNext){var n=mine.filter(function(t){return t.next_update&&!t.confirmed_in&&!t.shipped_in});return h+'<div class="grp-c"><div class="grp-h">업데이트 예정 '+n.length+'건</div>'+(n.length?byDate(n):'<div class="muted sm">없어요</div>')+'</div></div>'}
       KINDS.forEach(function(k){
         var g=mine.filter(function(t){return t.status!=='done'&&!moved(t)&&(t.kind||'수정')===k});
         var key=name+'|'+k;
@@ -125,6 +136,7 @@
         nextBar()+(onlyConf?confList()+pastBar():dateBar()+'<div class="cols">'+people.map(column).join('')+'</div>')+staffCard();
       root.querySelector('#cl').innerHTML=h;
       bind();fillShots();
+      root.querySelectorAll('details.brief').forEach(function(d){d.ontoggle=function(){OPEN[d.dataset.bid]=d.open}});
     }
     function nextBar(){
       var n=list.filter(function(t){return t.next_update&&!t.confirmed_in&&!t.shipped_in}).length;
@@ -152,8 +164,8 @@
     }
     // 12/12 사용자 지적: 확정 칸엔 올린 날 고르기·사람별 두 칸이 필요 없음 → 확정 카드를 한 목록으로(담당자는 테두리 색·카드 아래 이름)
     function confList(){
-      var f=list.filter(function(t){return t.confirmed_in&&!t.shipped_in});
-      return applyBar(f)+'<div class="card bld"><b>v'+nextVer()+'에 실을 카드 '+f.length+'건</b>'+(f.length?f.map(pcard).join(''):'<div class="muted sm">아직 없어요. 예정 목록에서 「통과」를 누르면 여기로 와요.</div>')+'</div>';
+      var f=list.filter(function(t){return t.confirmed_in&&!t.shipped_in}),fd=f.filter(inDate);
+      return applyBar(f)+dateBar()+'<div class="card bld"><b>v'+nextVer()+'에 실을 카드 '+f.length+'건</b>'+(fd.length<f.length?' <span class="muted sm">(고른 날 '+fd.length+'건)</span>':'')+(fd.length?byDate(fd):f.length?'<div class="muted sm">고른 날에 올린 카드가 없어요.</div>':'<div class="muted sm">아직 없어요. 예정 목록에서 「통과」를 누르면 여기로 와요.</div>')+'</div>';
     }
     // 업데이트 적용(12/12 사용자 지시, db/0151): 확정 카드를 앱 본판에 합침. 태욱 작업은 GitHub이 합치고 앱이 만들어지는지까지 봄. 앱 가게에 올리는 건 따로
     function applyBar(f){
@@ -437,6 +449,7 @@
       '#cl .ar{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#cl .at{display:flex;flex-direction:column;align-items:center;gap:3px;width:68px;padding:5px 3px;background:var(--surface-2);color:var(--ink);border:2px solid transparent;border-radius:10px;font:inherit;font-size:11.5px;cursor:pointer}#cl .at img,#cl .at-none{width:40px;height:64px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--line);background:var(--surface)}#cl .at-none{display:flex;align-items:center;justify-content:center;color:var(--muted,#888)}#cl .at.on{border-color:var(--accent);font-weight:700}#cl .at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}'+
       '#cl .cb-th{float:left;width:56px;height:90px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line);margin:0 8px 2px 0}'+
       '#cl #cl_new_title,#cl #cl_new_topic{display:block;font-weight:400;width:100%;box-sizing:border-box;margin-top:4px;resize:vertical}#cl .fl{display:block;margin-top:10px;font-size:13px;font-weight:700}#cl .cb-body{display:block;margin-top:3px;white-space:pre-wrap;font-size:13.5px}#cl .cb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}'+
+      '#cl .brief{border-left:4px solid var(--pc);background:var(--surface,#fff);border-radius:8px;margin:0 0 6px;padding:8px 10px;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}#cl .brief>summary{margin:0;font-weight:400}#cl .brief[open]>summary{margin-bottom:8px}#cl .bf-s{display:block;color:var(--muted);font-size:13px;margin-top:2px;padding-left:18px}#cl .bf-d{font-weight:800;margin:12px 0 6px;font-size:13.5px}'+
       '#cl .cb-row textarea{flex:1;min-width:140px;resize:vertical}#cl .grp-c{margin-top:14px}#cl .grp-h,#cl summary{font-weight:700;margin-bottom:8px}#cl summary{cursor:pointer}'+
       '#cl .cb{position:relative;margin-bottom:8px;border-left:4px solid var(--pc);padding-right:40px}#cl .cb-title{font-size:14.5px}#cl .cm{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}#cl .cm-b{white-space:pre-wrap;margin-top:2px}'+
       '#cl .cb-tools{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:4px}#cl .cb-tools .nx{padding:3px 8px;font-size:12px;min-height:0}#cl .cb:has(.cb-tools .nx){padding-top:40px}#cl .cb .ck{padding-right:28px}#cl .k-fix{--kc:#DC2626}#cl .k-chg{--kc:#D97706}#cl .k-add{--kc:#16A34A}#cl .k-new{--kc:#2563EB}#cl .ksel{color:var(--kc);border-color:var(--kc)!important;background:color-mix(in srgb,var(--kc) 10%,var(--surface,#fff))!important}#cl .ccnt{font-size:13px;font-weight:500;color:var(--muted,#64748b);margin-left:8px}#cl .ccnt b{color:var(--ink,#0f172a)}#cl .chip.kc{color:#fff;background:var(--kc);border-color:var(--kc);padding:2px 9px;border-radius:999px;font-size:13px}#cl summary .chip{margin-right:2px}#cl .ksel{padding:4px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-weight:600;background:var(--surface,#fff);cursor:pointer}#cl .x{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted,#888);font-size:20px;line-height:1;cursor:pointer}#cl .x:hover{background:var(--surface-2);color:var(--ink)}'+
