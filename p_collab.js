@@ -97,7 +97,7 @@
     // 다음 업데이트에 추가 예정(2026-12-10 사용자 지시: × 왼쪽, 이름 바꿈)
     function nextBtn(t){
       if(t.shipped_in||t.confirmed_in||t.status==='done')return '';
-      return '<button class="btn nx'+(t.next_update?' on':'')+'" data-a="next" aria-pressed="'+!!t.next_update+'" title="'+(t.next_update?'누르면 예정에서 빠져요':'시험판에 넣어 볼 목록에 올려요')+'">'+(t.next_update?'✓ 추가 예정':'다음 업데이트에 추가 예정')+'</button>';
+      return '<button class="btn nx'+(t.next_update?' on':'')+'" data-a="next" aria-pressed="'+!!t.next_update+'" title="'+(t.next_update?'누르면 예정에서 빠져요':'시험판에 넣어 볼 목록에 올려요')+'">'+(t.next_update?'예정에서 빼기':'다음 업데이트에 추가 예정')+'</button>';
     }
     // 검수(12/12 사용자 지시): 시험판을 써 본 사람이 예정 카드에 「통과」(→ 다음 버전 확정) 또는 「다시 고침」을 누른다(db/0148)
     function nextVer(){var vs=(upd&&upd.versions)||[],n=vs.filter(function(x){return x.state==='next'})[0];if(n)return n.code;return vs.reduce(function(m,x){return Math.max(m,Number(x.code)||0)},0)+1}
@@ -383,6 +383,8 @@
         };
         var nx=el.querySelector('[data-a=next]');
         if(nx)nx.onclick=async function(){
+          // 12/15: 예정 목록의 「✓ 추가 예정」을 확인 단추로 알고 눌러 두 카드가 빠짐 → 이름을 '빼기'로, 뺄 땐 한 번 묻기
+          if(t.next_update&&!confirm('"'+(t.topic||'')+'"을(를) 업데이트 예정에서 뺄까요?'))return;
           nx.disabled=true;
           var r=await sb.rpc('admin_collab_next',{p_id:t.id,p_on:!t.next_update});
           if(r.error){alert('저장하지 못했어요: '+r.error.message);nx.disabled=false;return}
