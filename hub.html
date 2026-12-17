@@ -37,6 +37,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(
 .who{color:var(--ink-faint);font-size:12px;white-space:nowrap}
 .btn{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12.5px;color:var(--ink-soft);background:var(--surface)}
 .btn:hover{background:var(--surface-2)}
+.oldbar{background:#fff4d6;color:#6b4e00;border-bottom:1px solid #e8d08a;padding:7px 16px;font-size:13px}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 
 #view{flex:1;min-width:0;min-height:0;overflow:auto}
@@ -82,8 +83,10 @@ h1.pt{font-size:20px;margin:4px 0 2px;letter-spacing:-.01em}
   <div class="brand">🌘 SleepSave<small>관리센터</small></div>
   <span class="spacer"></span>
   <span class="who" id="who"></span>
+  <button class="btn" id="oldBtn" hidden>시험 기간 기록 보기</button>
   <button class="btn" id="signOut" hidden>로그아웃</button>
 </header>
+<div class="oldbar" id="oldBar" hidden>📦 지금 정식 출시 전 시험 기간 기록까지 모두 보는 중이에요(숫자를 처음부터 셈, 테스터·쿠폰 메뉴 보임). 위 「정식 출시 기록으로 돌아가기」를 누르면 돌아가요.</div>
 <div class="shell">
   <nav class="nav" id="nav" aria-label="메뉴"></nav>
   <main id="view"><div class="center">불러오는 중...</div></main>
@@ -277,6 +280,13 @@ async function start(){
   const {data:aal}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
   if(!aal||aal.currentLevel!=='aal2'){return gate('폰 인증앱(2단계) 확인이 아직이에요. 관제실 화면에서 6자리를 입력해 주세요.')}
   document.getElementById('who').textContent=session.user.email;
+  /* 정식 출시(2026-12-17) 뒤: 숫자는 출시 시각부터 센다. 「시험 기간 기록 보기」를 누른 사람에게만 처음부터 + 테스터·쿠폰 메뉴(db/0170) */
+  const vo=await sb.rpc('admin_hub_view_old');const old=!vo.error&&vo.data&&vo.data.old===true;
+  if(!old){TABS.people=TABS.people.filter(t=>t[0]!=='tester'&&t[0]!=='coupon');WHEN.people='사람 관련 일 — 가입자·수상한 보고·받은 의견';}
+  const ob=document.getElementById('oldBtn');ob.hidden=!!vo.error;ob.textContent=old?'정식 출시 기록으로 돌아가기':'시험 기간 기록 보기';
+  ob.title=old?'출시 시각부터 센 숫자로 돌아가요':'정식 출시 전(시험 기간) 숫자·테스터·쿠폰 기록을 다시 봐요. 나에게만 바뀌어요.';
+  ob.onclick=async()=>{ob.disabled=true;const r=await sb.rpc('admin_hub_view_old',{p_on:!old});if(r.error){alert(r.error.message);ob.disabled=false;return}location.reload()};
+  document.getElementById('oldBar').hidden=!old;
   const so=document.getElementById('signOut');so.hidden=false;so.onclick=async()=>{await sb.auth.signOut();location.reload()};
   window.addEventListener('hashchange',()=>{lastHome=Date.now();route()});lastHome=Date.now();route();
   setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
