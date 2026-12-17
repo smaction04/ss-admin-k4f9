@@ -86,7 +86,7 @@ h1.pt{font-size:20px;margin:4px 0 2px;letter-spacing:-.01em}
   <button class="btn" id="oldBtn" hidden>시험 기간 기록 보기</button>
   <button class="btn" id="signOut" hidden>로그아웃</button>
 </header>
-<div class="oldbar" id="oldBar" hidden>📦 지금 정식 출시 전 시험 기간 기록까지 모두 보는 중이에요(숫자를 처음부터 셈, 테스터·쿠폰 메뉴 보임). 위 「정식 출시 기록으로 돌아가기」를 누르면 돌아가요.</div>
+<div class="oldbar" id="oldBar" hidden>📦 지금 정식 출시 전 시험 기간 기록까지 모두 보는 중이에요(숫자를 처음부터 셈, 테스터 메뉴 보임). 위 「정식 출시 기록으로 돌아가기」를 누르면 돌아가요.</div>
 <div class="shell">
   <nav class="nav" id="nav" aria-label="메뉴"></nav>
   <main id="view"><div class="center">불러오는 중...</div></main>
@@ -111,7 +111,7 @@ const MENU = [
 /* 2026-11-23 정리 기준: 메뉴는 8개 이내·2단계까지, "지금 무슨 일을 하나"로 묶고(사람·돈·앱 내용), 드물게 보는 건 탭 안으로.
    옛 주소(#/coupon 등)는 그 탭으로 그대로 열린다. */
 const TABS = {
-  people:[['users','사용자'],['suspects','의심 유저'],['count','카운팅 점검'],['tester','테스터 신청'],['feedback','받은 의견'],['coupon','쿠폰 대상자']],
+  people:[['users','사용자'],['suspects','의심 유저'],['count','카운팅 점검'],['tester','테스터 신청'],['feedback','받은 의견']],
   money:[['pnl','손익'],['auction','추첨경품'],['vendor','업체 가입 허락'],['vendors','업체 연락·돈']],
   content:[['updates','앱 버전'],['roadmap','업데이트 추가예정목록'],['notice','공지사항'],['celebrate','축하창']],
   launch:[['preflight','출시 점검표'],['checklist','앱 품질 점검판']],
@@ -142,7 +142,7 @@ const WHEN = {
   vendors:'업체에 연락하거나 돈이 오갈 때 — 광고·기프티콘 업체별 상태',
   records:'지난 일을 찾아볼 때 — 원본 기록 그대로(길어요). 할 일만 보려면 보류·할 일 장부로',
   library:'설명·기획을 다시 읽을 때 — 원본 문서·시안 그대로',
-  people:'사람 관련 일 — 가입자·수상한 보고·테스터·받은 의견·쿠폰 보낼 사람',
+  people:'사람 관련 일 — 가입자·수상한 보고·테스터·받은 의견',
   money:'돈이 오갈 때 — 손익, 추첨경품 상품·당첨 처리, 업체 허락·연락',
   content:'앱에 보이는 글을 쓰고 고칠 때 — 업데이트 대기·추가예정 목록·공지·축하창',
   links:'바깥 사이트(플레이 콘솔·애드몹·서버 등)로 바로 갈 때'
@@ -282,9 +282,9 @@ async function start(){
   document.getElementById('who').textContent=session.user.email;
   /* 정식 출시(2026-12-17) 뒤: 숫자는 출시 시각부터 센다. 「시험 기간 기록 보기」를 누른 사람에게만 처음부터 + 테스터·쿠폰 메뉴(db/0170) */
   const vo=await sb.rpc('admin_hub_view_old');const old=!vo.error&&vo.data&&vo.data.old===true;
-  if(!old){TABS.people=TABS.people.filter(t=>t[0]!=='tester'&&t[0]!=='coupon');WHEN.people='사람 관련 일 — 가입자·수상한 보고·받은 의견';}
+  if(!old){TABS.people=TABS.people.filter(t=>t[0]!=='tester');WHEN.people='사람 관련 일 — 가입자·수상한 보고·받은 의견';}
   const ob=document.getElementById('oldBtn');ob.hidden=!!vo.error;ob.textContent=old?'정식 출시 기록으로 돌아가기':'시험 기간 기록 보기';
-  ob.title=old?'출시 시각부터 센 숫자로 돌아가요':'정식 출시 전(시험 기간) 숫자·테스터·쿠폰 기록을 다시 봐요. 나에게만 바뀌어요.';
+  ob.title=old?'출시 시각부터 센 숫자로 돌아가요':'정식 출시 전(시험 기간) 숫자·테스터 기록을 다시 봐요. 나에게만 바뀌어요.';
   ob.onclick=async()=>{ob.disabled=true;const r=await sb.rpc('admin_hub_view_old',{p_on:!old});if(r.error){alert(r.error.message);ob.disabled=false;return}location.reload()};
   document.getElementById('oldBar').hidden=!old;
   const so=document.getElementById('signOut');so.hidden=false;so.onclick=async()=>{await sb.auth.signOut();location.reload()};

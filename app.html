@@ -522,13 +522,13 @@ async function loadStats(silent){
     complianceRow('year', '최근 1년 발행액 (기준 500억 cash)', s.annual_issued_krw, s.alert_annual) + bizRow;
 
   $('todayTiles').innerHTML =
-    tile('오늘 활성 유저 (DAU)', won(s.dau_today), '명 · 눌러서 보기').replace('class="tile"', 'class="tile" data-td="all" role="button" tabindex="0" style="cursor:pointer"') +
+    tile('오늘 앱을 쓴 사람', won(s.dau_today), '명 · 눌러서 보기').replace('class="tile"', 'class="tile" data-td="all" role="button" tabindex="0" style="cursor:pointer"') +
     tile('오늘 지급액', won(s.today_payout_krw), 'cash · 눌러서 보기').replace('class="tile"', 'class="tile" data-td="paid" role="button" tabindex="0" style="cursor:pointer"');
   document.querySelectorAll('#todayTiles [data-td]').forEach((el) => { el.onclick = () => showToday(el.dataset.td); el.onkeydown = keyClick(el); });
 
   const open = (kind, html) => html.replace('class="tile"', `class="tile" ${md(kind)}`);
   $('totalTiles').innerHTML =
-    open('users', tile('총 가입자', won(s.total_users), '명 · 눌러서 보기')) +
+    open('users', tile('가입자', won(s.total_users), '명 · 시작일부터 · 눌러서 보기')) +
     open('paid', tile('누적 지급액', won(s.total_payout_krw), 'cash · 눌러서 보기')) +
     open('balance', tile('현재 총 발행잔액', won(s.outstanding_balance_krw), 'cash · 눌러서 보기'));
   document.querySelectorAll('#statsPane [data-md]').forEach((el) => {
@@ -576,7 +576,8 @@ async function metricHtml(kind){
     if (error) throw error;
     await loadLabels();
     if (kind === 'users') {
-      const list = data.filter((r) => !r.is_admin).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      const since = Date.parse((await sb.rpc('admin_hub_since')).data) || 0; // 시작일 전 가입자는 뺀다(시험 기간 보기면 -infinity → 0)
+      const list = data.filter((r) => !r.is_admin && Date.parse(r.created_at) >= since).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       const n = (st) => list.filter((r) => r.status === st).length;
       return table(`가입자 ${won(list.length)}명 (이 중 정지 ${n('suspended')}명 · 탈퇴 ${n('withdrawn')}명) · 최근 가입 순`, ['계정', '상태', '가입', '마지막 로그인', '남은 cash'],
         list.map((r) => [td(who(r)), td(statusPill(r)), td(esc(kstFull(r.created_at)), 'mono'), td(esc(kstFull(r.last_sign_in_at)), 'mono'), td(won(r.balance_krw), 'mono')]));
@@ -624,7 +625,7 @@ async function showToday(mode){
   if (error) { box.innerHTML = '<p class="muted">불러오지 못했어요: ' + esc(error.message) + '</p>'; return; }
   const rows = (data || []).filter((r) => mode === 'all' || r.paid > 0);
   const sum = rows.reduce((a, r) => a + r.paid, 0);
-  const head = mode === 'all' ? `오늘 기록이 있는 사람 ${rows.length}명` : `오늘 받은 사람 ${rows.length}명 · 합계 ${won(sum)} cash`;
+  const head = mode === 'all' ? `오늘 앱을 쓴 사람 ${rows.length}명` : `오늘 받은 사람 ${rows.length}명 · 합계 ${won(sum)} cash`;
   box.innerHTML = `<details class="card" open><summary><b>${head}</b></summary><div class="tbl-wrap"><table class="tbl"><thead><tr><th>사용자</th><th>받은 cash</th><th>쓴 cash</th><th>룰렛</th><th>출석</th><th>그 밖</th><th>마지막</th><th>내역</th></tr></thead><tbody>` +
     rows.map((r) => `<tr><td class="left">${who(r)}</td><td class="mono">${won(r.paid)}</td><td class="mono">${won(r.spent)}</td><td>${cnt(r,'roulette_win')}</td><td>${cnt(r,'attendance')}</td><td>${r.items.length - cnt(r,'roulette_win') - cnt(r,'attendance')}</td><td class="mono">${esc(new Date(r.last_at).toLocaleTimeString('ko-KR'))}</td><td class="left" style="white-space:normal">` +
       r.items.map((i) => `${esc(TYPE_KO[i.type] || i.type)} ${i.amount > 0 ? '+' : ''}${won(i.amount)}`).join(' · ') + '</td></tr>').join('') +
