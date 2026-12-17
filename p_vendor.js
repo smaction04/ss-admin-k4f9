@@ -1,4 +1,4 @@
-/* 업체: 경매 업체 가입 신청을 사업자등록증과 함께 보고 허락·거절하는 곳. 허락된 업체만 업체 전용 페이지에서 상품을 올린다. */
+/* 업체: 추첨경품 업체 가입 신청을 사업자등록증과 함께 보고 허락·거절하는 곳. 허락된 업체만 업체 전용 페이지에서 상품을 올린다. */
 (function(){
   window.PAGES.vendor={render:async function(root,ctx){
     var esc=ctx.esc,sb=ctx.sb;

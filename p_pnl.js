@@ -11,7 +11,7 @@
     ['cost_marketing','광고·홍보비','원','쿠폰·광고 집행비'],
     ['cost_other','그 밖의 비용','원','세무·기타']
   ];
-  var TYPES={gauge_reward:'게이지 보상',roulette_win:'룰렛 당첨',offerwall_reward:'무료충전소',attendance:'출석',referral:'친구 초대',adjustment:'운영자 조정',booster_use:'부스터에 씀',gifticon_exchange:'기프티콘 교환',gifticon_refund:'기프티콘 환불',auction_entry:'경매 참여',auction_refund:'경매 환불'};
+  var TYPES={gauge_reward:'게이지 보상',roulette_win:'룰렛 당첨',offerwall_reward:'무료충전소',attendance:'출석',referral:'친구 초대',adjustment:'운영자 조정',booster_use:'부스터에 씀',gifticon_exchange:'기프티콘 교환',gifticon_refund:'기프티콘 환불',auction_entry:'추첨경품 참여',auction_refund:'추첨경품 환불'};
   var n=function(v){return Number(v)||0};
   var num=function(v){return new Intl.NumberFormat('ko-KR').format(Math.round(n(v)))};
   var won=function(v){return num(v)+'원'};

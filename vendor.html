@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>슬립세이브 경매 업체 페이지</title>
+<title>슬립세이브 추첨경품 업체 페이지</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#F4F6FB;--card:#fff;--line:#DDE1EE;--ink:#151A2E;--soft:#5B6080;--accent:#3E5FDB;--accent-ink:#fff;--good:#0F8F63;--warn:#9A6B0C;--bad:#C23A50}
@@ -54,11 +54,11 @@ async function start(){
   return waitView(me.data);
 }
 function fail(m){app.innerHTML='<div class="card"><b>불러오지 못했어요</b><p class="soft">'+E(m)+'</p><button id="r">다시 시도</button></div>';document.getElementById('r').onclick=start}
-function topBar(u){return '<div class="top"><div><h1>경매 업체 페이지</h1></div><div class="soft">'+E(u&&u.email||'')+' <button id="out">나가기</button></div></div>'}
+function topBar(u){return '<div class="top"><div><h1>추첨경품 업체 페이지</h1></div><div class="soft">'+E(u&&u.email||'')+' <button id="out">나가기</button></div></div>'}
 function bindOut(){const o=document.getElementById('out');if(o)o.onclick=async()=>{await sb.auth.signOut();start()}}
 
 function loginView(){
-  app.innerHTML='<h1>슬립세이브 경매 업체 페이지</h1><p class="sub">상품을 올리고 진행 상황을 보는 곳이에요.</p><div class="card"><h2>로그인 · 가입</h2>'+
+  app.innerHTML='<h1>슬립세이브 추첨경품 업체 페이지</h1><p class="sub">상품을 올리고 진행 상황을 보는 곳이에요.</p><div class="card"><h2>로그인 · 가입</h2>'+
    '<label>이메일</label><input id="em" type="email" autocomplete="email"><label>비밀번호 (6자 이상)</label><input id="pw" type="password" autocomplete="current-password">'+
    '<div class="row"><button class="p" id="in">로그인</button><button id="up">처음이에요 — 가입하기</button></div><div class="msg" id="m"></div>'+
    '<p class="soft">가입한 뒤 사업자등록증을 올리면, 대표가 확인하고 허락해요. 허락된 뒤부터 상품을 올릴 수 있어요.</p></div>';
