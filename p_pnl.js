@@ -5,6 +5,7 @@
   var KEYS=[
     ['admob_final_usd','애드몹 확정 수입','달러','다음 달 초 애드몹 > 결제에 나오는 그 달 확정 금액'],
     ['admob_paid_krw','애드몹 실제 입금','원','통장에 들어온 날, 그 달 몫으로'],
+    ['tnk_paid_krw','무료충전소(TNK) 실제 입금','원','TNK 정산으로 통장에 들어온 돈, 그 달 몫으로. 비워 두면 TNK가 알려 온 금액으로 셈'],
     ['usd_krw','환율','1달러 = 몇 원','비워 두면 1337.9원'],
     ['fee_gifticon','기프티콘 수수료·부대비용','원','교환 원가 말고 따로 낸 수수료'],
     ['cost_server','서버·도구 비용','원','이번 달 청구액'],
@@ -29,10 +30,11 @@
     if(iv('admob_paid_krw')!=null){ads=iv('admob_paid_krw');how='통장에 들어온 돈'}
     else if(iv('admob_final_usd')!=null){ads=iv('admob_final_usd')*rate;how='애드몹 확정 '+iv('admob_final_usd')+'달러'}
     else if(n(a.days)>0){ads=n(a.usd)*rate;how='애드몹 예상 '+n(a.usd).toFixed(2)+'달러 (확정 전)'}
-    var tnk=n(d.tnk&&d.tnk.settle),revenue=tnk+(ads||0);
+    var tnk=iv('tnk_paid_krw')!=null?iv('tnk_paid_krw'):n(d.tnk&&d.tnk.settle),tnkHow=iv('tnk_paid_krw')!=null?'통장에 들어온 돈':'TNK가 알려 온 금액 (입금 확인 전)',revenue=tnk+(ads||0);
+    var owCash=n(d.issued&&d.issued.offerwall_reward),owKrw=owCash/per;
     var oneOff=n(d.one_off),issued=sum(d.issued)-oneOff,issuedKrw=issued/per,ex=n(d.exchange&&d.exchange.sent_krw);
     var cost=n(iv('fee_gifticon'))+n(iv('cost_server'))+n(iv('cost_marketing'))+n(iv('cost_other'));
-    return {rate:rate,per:per,ads:ads,how:how,tnk:tnk,revenue:revenue,oneOff:oneOff,issued:issued,issuedKrw:issuedKrw,ex:ex,cost:cost,
+    return {rate:rate,per:per,ads:ads,how:how,tnk:tnk,tnkHow:tnkHow,owCash:owCash,owKrw:owKrw,owProfit:tnk-owKrw,revenue:revenue,oneOff:oneOff,issued:issued,issuedKrw:issuedKrw,ex:ex,cost:cost,
       cashProfit:revenue-ex-cost,issuedProfit:revenue-issuedKrw-cost,payRate:revenue>0?issuedKrw/revenue:null,
       perAd:ads!=null&&n(a.impressions)>0?ads/n(a.impressions):null};
   }
@@ -64,7 +66,8 @@
         tile('손익(실제 나간 돈 기준)',signed(c.cashProfit),'')+'</div>';
       h+=card('손익 계산서 — '+d.month,
         row('애드몹 광고 수입',c.ads==null?'—':won(c.ads),c.how)+
-        row('무료충전소 정산액',won(c.tnk),num(d.tnk&&d.tnk.n)+'건')+
+        row('무료충전소(TNK) 수입',won(c.tnk),num(d.tnk&&d.tnk.n)+'건 · '+c.tnkHow)+
+        row('└ 무료충전소에서 준 캐시',cash(c.owCash),'돈으로 치면 약 '+won(c.owKrw)+' · 남는 돈 '+won(c.owProfit)+' (캐시를 다 바꿔 간다고 볼 때)')+
         row('기프티콘 교환 원가',won(c.ex),'보냄 '+num(ex.sent_n)+'건 · 실패 '+num(ex.failed_n)+'건 · 처리 중 '+num(ex.pending_n)+'건')+
         row('수수료·서버·홍보·기타 비용',won(c.cost),'직접 입력 탭에 적은 것만')+
         '<tr class="tot big"><td>손익 (실제 나간 돈 기준)</td><td class="r">'+signed(c.cashProfit)+'</td></tr>'+
