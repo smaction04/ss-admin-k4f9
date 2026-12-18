@@ -77,7 +77,7 @@
       h+=card('캐시가 늘고 준 내역',Object.keys(d.issued||{}).concat(Object.keys(d.other||{})).map(function(k){
         return row(TYPES[k]||k,cash(d.issued&&d.issued[k]!=null?d.issued[k]:d.other[k]))}).join('')||'<tr><td class="muted">기록 없음</td></tr>');
       h+=card('광고',
-        row('광고 보고 보상 받은 횟수',num(adsN)+'번','룰렛 '+num((d.ads||{}).roulette_claim)+' · 부스터 '+num((d.ads||{}).booster)+' (시험 폰 포함)')+
+        row('끝까지 본 광고 횟수',num(adsN)+'번','당첨금 받기 '+num((d.ads||{}).roulette_claim)+' · 이용권 '+num((d.ads||{}).ticket)+' · 1번 더 도전 '+num((d.ads||{}).roulette_retry)+' · 부스터 '+num((d.ads||{}).booster)+' (구글이 확인한 것만)')+
         row('애드몹이 센 노출·클릭',num(a.impressions)+'번 · '+num(a.clicks)+'번','시험 광고는 애드몹 숫자에 안 들어감')+
         row('광고 1번에 들어온 돈',c.perAd==null?'—':won(c.perAd),'광고 수입 ÷ 애드몹 노출. 광고마다 값이 다름')+
         row('광고 수입 기록이 있는 마지막 날',a.last_day?esc(a.last_day):'—',a.fetched_at?'가져온 날 '+String(a.fetched_at).slice(0,10)+' · 날짜는 구글 기준이라 한국과 하루 안쪽으로 어긋날 수 있음 · 아직 자동으로 안 가져옴':''));
