@@ -35,7 +35,7 @@
         (function(){var n=notes.filter(function(x){return x.code===nextCode})[0], nv=V.filter(function(v){return v.state==='next'})[0];
           var txt=n?n.body:(nv?nv.items.map(function(it){return '· '+it.t}).join('\n'):'');
           return '<div class="card" id="rn"><b>v'+nextCode+' 업데이트 뒤 앱에 한 번 뜨는 창</b> '+(n&&n.approved_at?'<span class="chip good">확인함 · 손님에게 보임</span>':'<span class="chip warn">확인 전 · 손님에게 안 보임</span>')+
-          '<div class="muted sm">새 버전으로 처음 켠 손님에게 "이번 업데이트에서 바뀐 것" 제목으로 한 번 떠요. 글을 고치면 다시 확인을 눌러야 보여요. 1000자까지.</div>'+
+          '<div class="muted sm">[확인]은 대표 계정만 누를 수 있어요. 새 버전으로 처음 켠 손님에게 "이번 업데이트에서 바뀐 것" 제목으로 한 번 떠요. 글을 고치면 다시 확인을 눌러야 보여요. 1000자까지.</div>'+
           '<textarea id="rn_body" maxlength="1000" rows="6" style="width:100%;margin-top:8px;padding:8px;box-sizing:border-box">'+esc(txt)+'</textarea>'+
           '<div style="margin-top:8px"><button class="btn" id="rn_save">글만 저장</button> <button class="btn" id="rn_ok">확인 — 손님에게 보이기</button></div></div>'})()+
         '<div class="up-fl">'+[['wait','현재·대기 중'],['unseen','아직 안 본 것'],['old','지난 버전'],['all','전체']].map(function(f){return '<button type="button" data-f="'+f[0]+'" aria-pressed="'+(f[0]===filter)+'">'+f[1]+'</button>'}).join('')+'</div>';
