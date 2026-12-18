@@ -8,6 +8,9 @@
   window.PAGES.updates={render:async function(root,ctx){
     var esc=ctx.esc, doc=await ctx.getDoc('updates',true), d=doc.body||{}, V=d.versions||[], seen=load();
     var min=await ctx.getMin(), cur=d.cur||0;
+    // 12/18: 업데이트 뒤 앱에 한 번 뜨는 "바뀐 것" 창의 글. 대표가 [확인]을 눌러야 앱에 보인다(db/0189).
+    var notes=[];try{var nr=await ctx.sb.rpc('admin_release_note_list');notes=nr.data||[]}catch(e){}
+    var nextCode=Math.max.apply(null,V.map(function(v){return v.code||0}).concat([cur]))+1;
     function kind(v){if(v.state!=='live')return v.state;return cur&&v.code>cur?'wait':cur&&v.code===cur?'cur':'old'}
     function id(v,it){return (v.code||'next')+'|'+it.t}
     function first(s){var x=V.filter(function(v){return v.state===s})[0];return x?(x.code?'v'+x.code:x.items.length+'가지'):'없음'}
@@ -29,6 +32,12 @@
           '<div class="tile"><b>업데이트 대기 중</b><span>'+vi.w+'</span></div>'+
           '<div class="tile"><b>아직 안 올림</b><span>'+vi.n+' · '+(wait?wait.items.length:0)+'가지</span></div>'+
           '<div class="tile"><b>앱 가게 검토 중</b><span>'+first('review')+'</span></div></div>'+
+        (function(){var n=notes.filter(function(x){return x.code===nextCode})[0], nv=V.filter(function(v){return v.state==='next'})[0];
+          var txt=n?n.body:(nv?nv.items.map(function(it){return '· '+it.t}).join('\n'):'');
+          return '<div class="card" id="rn"><b>v'+nextCode+' 업데이트 뒤 앱에 한 번 뜨는 창</b> '+(n&&n.approved_at?'<span class="chip good">확인함 · 손님에게 보임</span>':'<span class="chip warn">확인 전 · 손님에게 안 보임</span>')+
+          '<div class="muted sm">새 버전으로 처음 켠 손님에게 "이번 업데이트에서 바뀐 것" 제목으로 한 번 떠요. 글을 고치면 다시 확인을 눌러야 보여요. 1000자까지.</div>'+
+          '<textarea id="rn_body" maxlength="1000" rows="6" style="width:100%;margin-top:8px;padding:8px;box-sizing:border-box">'+esc(txt)+'</textarea>'+
+          '<div style="margin-top:8px"><button class="btn" id="rn_save">글만 저장</button> <button class="btn" id="rn_ok">확인 — 손님에게 보이기</button></div></div>'})()+
         '<div class="up-fl">'+[['wait','현재·대기 중'],['unseen','아직 안 본 것'],['old','지난 버전'],['all','전체']].map(function(f){return '<button type="button" data-f="'+f[0]+'" aria-pressed="'+(f[0]===filter)+'">'+f[1]+'</button>'}).join('')+'</div>';
       var shown=0;
       V.forEach(function(v){
@@ -44,6 +53,11 @@
       });
       if(!shown) h+='<p class="muted">해당하는 것이 없어요.</p>';
       root.innerHTML=h;
+      ['rn_save','rn_ok'].forEach(function(k){var x=root.querySelector('#'+k);if(x)x.onclick=async function(){
+        var body=root.querySelector('#rn_body').value.trim();if(!body){alert('글을 적어 주세요');return}
+        var r=await ctx.sb.rpc('admin_release_note_save',{p_code:nextCode,p_body:body,p_approve:k==='rn_ok'});
+        if(r.error){alert('저장 못 함: '+r.error.message);return}
+        notes=(await ctx.sb.rpc('admin_release_note_list')).data||[];draw()}});
       root.querySelectorAll('.up-fl button').forEach(function(b){b.onclick=function(){filter=b.dataset.f;draw()}});
       root.querySelectorAll('details[data-k]').forEach(function(x){x.ontoggle=function(){open[x.dataset.k]=x.open}});
       root.querySelectorAll('input[data-id]').forEach(function(c){c.onchange=function(){
