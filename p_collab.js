@@ -157,7 +157,7 @@
     // 지난 업데이트(2026-12-12 사용자 지시): 앱 가게에 올린 버전마다 실린 카드·뺀 카드·최종 내용. 최신 버전만 펼침
     function pcard(t){return '<div style="--pc:'+pc(t.owner)+'">'+card(t)+'</div>'}
     function sumGroups(items,inn){
-      var gs=[],at={};items.forEach(function(x){var k=(x.c||[]).slice().sort().join(',');if(!k){gs.push({k:'',it:[x]});return}if(at[k]==null){at[k]=gs.length;gs.push({k:k,it:[]})}gs[at[k]].it.push(x)});
+      var gs=[],at={};items.forEach(function(x){var k=(Array.isArray(x.c)?x.c:[]).slice().sort().join(',');if(!k){gs.push({k:'',it:[x]});return}if(at[k]==null){at[k]=gs.length;gs.push({k:k,it:[]})}gs[at[k]].it.push(x)});
       return gs.map(function(g){var cs=g.k?g.k.split(',').map(function(id){return inn.filter(function(t){return t.id==id})[0]}).filter(Boolean):[];
         return '<div class="sumg"><ul class="bld-c">'+g.it.map(function(x){return '<li>'+(x.w?'<b>'+esc(x.w)+'</b> · ':'')+esc(x.t)+'</li>'}).join('')+'</ul>'+
           (cs.length?'<details><summary class="btn sm">자세히 보기 · 카드 '+cs.length+'장</summary>'+cs.map(pcard).join('')+'</details>':'')+'</div>'}).join('');
@@ -196,7 +196,7 @@
         return '<details class="grp-c"'+(i?'':' open')+'><summary><b>'+esc(v)+'</b>'+(u&&u.name?' <span class="muted sm">('+esc(u.name)+')</span>':'')+' · 들어간 일 '+inn.length+'건'+(out.length?' · 뺀 일 '+out.length+'건':'')+'</summary>'+
           // 12/12 사용자 지시: 요약마다 옆에 자세히 보기(그 요약이 나온 카드). 같은 카드에서 나온 요약은 한 묶음. 요약↔카드 = updates.json items[].c
           (u&&u.items&&u.items.length?'<div class="fl">바뀐 점 요약 <span class="muted sm">(「앱 버전」 메뉴와 같은 내용)</span></div>'+sumGroups(u.items,inn):'')+
-          (function(){var used={};((u&&u.items)||[]).forEach(function(x){(x.c||[]).forEach(function(id){used[id]=1})});var rest=inn.filter(function(t){return !used[t.id]});
+          (function(){var used={};((u&&u.items)||[]).forEach(function(x){(Array.isArray(x.c)?x.c:[]).forEach(function(id){used[id]=1})});var rest=inn.filter(function(t){return !used[t.id]});
             return (rest.length?'<details class="sumg"><summary class="btn">요약에 없는 카드 '+rest.length+'장 자세히 보기</summary>'+rest.map(pcard).join('')+'</details>':'')+
               (out.length?'<details class="sumg"><summary class="btn">뺀 일 '+out.length+'건 자세히 보기 (앱에 안 들어감)</summary>'+out.map(pcard).join('')+'</details>':'')})()+
           '</details>';
